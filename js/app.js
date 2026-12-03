@@ -2,6 +2,7 @@ import * as A from './ag.js';
 import * as API from './api.js';
 import { chart, destroyAll, series, css } from './charts.js';
 
+const APP_VERSION = self.APP_VERSION || 'dev';
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -147,11 +148,11 @@ function nextWindowText() {
 
 function sprayNowCard() {
   const r = S.rated[S.nowIdx];
-  const reasons = r.reasons.length ? `<ul class="reasons">${r.reasons.map(x => `<li>${esc(x.msg)}</li>`).join('')}</ul>` : '<div class="sub" style="margin:0">All conditions within your limits.</div>';
+  const reasons = r.reasons.length ? r.reasons.map(x => esc(x.msg)).join(' · ') : 'All conditions within your limits.';
   return `<div class="card spray-now">
     <h2>Spray conditions now</h2>
     <div>${pill(r.level, { good: 'Good to spray', marginal: 'Use caution', poor: 'Don’t spray' }[r.level])}</div>
-    ${reasons}
+    <div class="sub" style="margin:0">${reasons}</div>
     <div><b>${esc(nextWindowText())}</b></div>
   </div>`;
 }
@@ -171,7 +172,7 @@ function alerts() {
   if (maxT >= 35) out.push(['bad', `Heat stress: high of ${U.fmtT(maxT)} in the next 48 h.`]);
   const storms = next24.filter(i => h.weather_code[i] >= 95).length;
   if (storms) out.push(['bad', `Thunderstorms possible in the next 24 h.`]);
-  return out.map(([c, m]) => `<div class="alert ${c}">${esc(m)}</div>`).join('');
+  return out.length ? `<div class="chips">${out.map(([c, m]) => `<span class="chip ${c}">${esc(m)}</span>`).join('')}</div>` : '';
 }
 
 function hourSheet(i) {
@@ -201,14 +202,6 @@ function renderNow() {
   const rainPast7 = sum(d.precipitation_sum.slice(Math.max(0, t - 7), t));
   const soil = h.soil_temperature_6cm[n];
 
-  const strip = [];
-  for (let i = n; i < Math.min(h.time.length, n + 24); i++) {
-    const dd = parse(h.time[i]), ww = A.wx(h.weather_code[i], h.is_day[i]);
-    strip.push(`<div class="h" data-hour="${i}" title="${esc(ww.label)}"><div class="t">${i === n ? 'Now' : hourLbl(dd)}</div><div class="e">${ww.icon}</div>
-      <div class="tv">${U.fmtT(h.temperature_2m[i])}</div><div class="t">${U.fmtW(h.wind_speed_10m[i])} ${A.compass(h.wind_direction_10m[i])}</div>
-      <div class="t">${h.precipitation_probability[i] ?? 0}%</div><div class="bar ${S.rated[i].level}"></div></div>`);
-  }
-
   $('#tab-now').innerHTML = `
     ${alerts()}
     <div class="grid">
@@ -220,32 +213,53 @@ function renderNow() {
           </div>
           <div>
             <div class="wx">${esc(w.label)}</div>
-            <div class="feels">Feels like ${U.fmtT(c.apparent_temperature)} · H ${U.fmtT(d.temperature_2m_max[t])} L ${U.fmtT(d.temperature_2m_min[t])}</div>
-            <div class="feels">Sunrise ${clock(d.sunrise[t])} · Sunset ${clock(d.sunset[t])}</div>
+            <div class="feels">Feels ${U.fmtT(c.apparent_temperature)} · H ${U.fmtT(d.temperature_2m_max[t])} L ${U.fmtT(d.temperature_2m_min[t])} · Dew ${U.fmtT(c.dew_point_2m)}</div>
+            <div class="feels">☀ ${clock(d.sunrise[t])} – ${clock(d.sunset[t])} · ${U.imp ? round((c.pressure_msl ?? c.surface_pressure) * 0.02953, 2) + ' inHg' : round(c.pressure_msl ?? c.surface_pressure) + ' hPa'}</div>
           </div>
         </div>
         <div class="stats">
           <div class="stat"><div class="k">Wind</div><div class="v">${windText(c.wind_speed_10m, c.wind_direction_10m, c.wind_gusts_10m)}</div></div>
           <div class="stat"><div class="k">Humidity</div><div class="v">${c.relative_humidity_2m}<small>%</small></div></div>
-          <div class="stat"><div class="k">Dew point</div><div class="v">${U.fmtT(c.dew_point_2m)}</div></div>
-          <div class="stat"><div class="k">Delta T</div><div class="v">${round(dT, 1)}<small> °C</small></div></div>
-          <div class="stat"><div class="k">Inversion risk</div><div class="v" style="text-transform:capitalize">${inv.level}</div></div>
-          <div class="stat"><div class="k">Pressure</div><div class="v">${U.imp ? round((c.pressure_msl ?? c.surface_pressure) * 0.02953, 2) : round(c.pressure_msl ?? c.surface_pressure)}<small> ${U.imp ? 'inHg' : 'hPa'}</small></div></div>
-          <div class="stat"><div class="k">Rain next 24 h</div><div class="v">${U.fmtP(rain24)}<small> ${U.pU}</small></div></div>
-          <div class="stat"><div class="k">Rain last 7 days</div><div class="v">${U.fmtP(rainPast7)}<small> ${U.pU}</small></div></div>
+          <div class="stat"><div class="k">Delta T · inversion</div><div class="v">${round(dT, 1)}<small> °C · ${inv.level}</small></div></div>
+          <div class="stat"><div class="k">Rain 24 h · last 7 d</div><div class="v">${U.fmtP(rain24)}<small> · ${U.fmtP(rainPast7)} ${U.pU}</small></div></div>
           <div class="stat"><div class="k">ET₀ today</div><div class="v">${U.fmtP(d.et0_fao_evapotranspiration[t])}<small> ${U.pU}</small></div></div>
           <div class="stat"><div class="k">Soil temp 2″</div><div class="v">${U.fmtT(soil)}</div></div>
         </div>
       </div>
       ${sprayNowCard()}
     </div>
-    <div class="section-title">Next 24 hours</div>
-    <div class="card"><div class="strip">${strip.join('')}</div>
-      <div class="legend"><span>Bar under each hour = spray rating:</span>
-        <span><span class="sw" style="background:var(--good)"></span>Good</span>
-        <span><span class="sw" style="background:var(--warn)"></span>Marginal</span>
-        <span><span class="sw" style="background:var(--bad)"></span>Poor</span></div>
+    <div class="card" style="margin-top:12px">
+      <h2>Next 24 hours</h2>
+      <p class="sub">Temperature (${U.tU}); colored strip = spray rating each hour. Tap the chart for hour details.</p>
+      <div class="chart-box"><canvas id="n24"></canvas></div>
+      <div class="chart-box mini"><canvas id="n24p"></canvas></div>
+      ${ratingLegend()}
     </div>`;
+
+  const idx = Array.from({ length: 25 }, (_, k) => n + k).filter(i => i < h.time.length);
+  const labels = idx.map(i => hourLbl(parse(h.time[i])));
+  const title = items => { const i = idx[items[0].dataIndex]; const dd = parse(h.time[i]); return `${dayLbl(dd)} ${hourLbl(dd)} · ${A.wx(h.weather_code[i], h.is_day[i]).label}`; };
+  chart('n24', {
+    labels, now: 0, tickEvery: 3, grace: '10%', legend: false,
+    iconList: idx.map(i => A.wx(h.weather_code[i], h.is_day[i]).icon), iconEvery: 3,
+    ribbonColors: idx.map(i => levelColor(S.rated[i].level)),
+    onPick: k => openSheet(hourSheet(idx[k])),
+    datasets: [{ label: 'Temperature', data: idx.map(i => +U.t(h.temperature_2m[i]).toFixed(1)), color: series(2) }],
+    tooltipTitle: title,
+    tooltipFmt: c => { const i = idx[c.dataIndex]; return [`${c.raw}${U.tU}`, `Wind ${U.fmtW(h.wind_speed_10m[i])} ${U.wU} ${A.compass(h.wind_direction_10m[i])}`, `Spray: ${S.rated[i].level}`]; },
+  });
+  chart('n24p', {
+    labels, now: 0, tickEvery: 3, yMin: 0, yMax: 100, legend: false, onPick: k => openSheet(hourSheet(idx[k])),
+    datasets: [{ label: 'Chance of rain', type: 'bar', data: idx.map(i => h.precipitation_probability[i] ?? 0), color: series(1) }],
+    tooltipTitle: title, tooltipFmt: c => `Chance of rain: ${c.raw}%`,
+  });
+}
+
+const levelColor = l => css({ good: '--good', marginal: '--warn', poor: '--bad' }[l]);
+function ratingLegend() {
+  return `<div class="legend"><span><span class="sw" style="background:var(--good)"></span>Good to spray</span>
+    <span><span class="sw" style="background:var(--warn)"></span>Marginal</span>
+    <span><span class="sw" style="background:var(--bad)"></span>Poor</span></div>`;
 }
 
 // ---------- SPRAY ----------
@@ -269,27 +283,24 @@ function renderSpray() {
   }
   const hdr = Array.from({ length: 24 }, (_, k) => `<th>${k % 3 ? '' : hourLbl(new Date(2000, 0, 1, k))}</th>`).join('');
 
-  const wins = A.sprayWindows(S.rated, h.time, n, 2).filter(w => w.start < n + 168);
-  const winList = wins.length ? wins.slice(0, 10).map(w => {
-    const d = parse(h.time[w.start]), e = parse(h.time[w.end + 1] || h.time[w.end]);
-    const idx = Array.from({ length: w.len }, (_, k) => w.start + k);
-    const wMin = Math.min(...idx.map(i => S.rated[i].wind)), wMax = Math.max(...idx.map(i => S.rated[i].wind));
-    const dirs = [...new Set(idx.map(i => A.compass(h.wind_direction_10m[i])))].slice(0, 3).join('/');
-    return `<li data-hour="${w.start}"><span class="when">${h.time[w.start].slice(0, 10) === todayKey ? 'Today' : dayLbl(d)} ${hourLbl(d)} – ${hourLbl(e)}</span>
-      <span class="meta">${w.len} h · wind ${Math.round(wMin)}–${Math.round(wMax)} mph ${dirs}</span></li>`;
-  }).join('') : '<li>No windows of 2 h or longer in the next 7 days.</li>';
+  // Hours per day by rating (from now on), 7 days.
+  const dayStats = [];
+  for (let day = 0; day < 7; day++) {
+    const b = base0 + day * 24; if (b + 23 >= h.time.length) break;
+    const c = { good: 0, marginal: 0, poor: 0 };
+    for (let i = Math.max(b, n); i < b + 24; i++) c[S.rated[i].level]++;
+    dayStats.push({ key: h.time[b].slice(0, 10), label: day === 0 ? 'Today' : dayLbl(parse(h.time[b])), ...c });
+  }
 
   $('#tab-spray').innerHTML = `
     <div class="grid">${sprayNowCard()}
-      <div class="card"><h2>Best spray windows</h2><p class="sub">Runs of 2+ good hours, next 7 days. Tap one for details.</p><ul class="windows">${winList}</ul></div>
+      <div class="card"><h2>Spray hours per day</h2><p class="sub">Hours rated good, marginal or poor. Tap a day for details.</p><div class="chart-box short"><canvas id="cDays"></canvas></div></div>
     </div>
-    <div class="section-title">7-day spray planner</div>
-    <div class="card">
+    <div class="card" style="margin-top:12px">
+      <h2>7-day spray planner</h2>
       <p class="sub">Each cell is one hour; the number is wind speed (mph). Tap an hour for the full breakdown.</p>
       <div class="spray-grid-wrap"><table class="spray-grid"><thead><tr><th></th>${hdr}</tr></thead><tbody>${rows}</tbody></table></div>
-      <div class="legend">
-        <span>${pill('good')}</span><span>${pill('marginal')}</span><span>${pill('poor')}</span>
-      </div>
+      ${ratingLegend()}
       <p class="note">Limits: wind ${s.windMin}–${s.windMax} mph, gusts &lt; ${s.gustMax} mph, Delta T ${s.dtLow}–${s.dtHigh} °C, temp ${s.tempLow}–${s.tempHigh} °F, no rain within ${s.rainfastHrs} h, no inversion. Change these in Settings to match your product label.</p>
     </div>
     <div class="grid" style="margin-top:12px">
@@ -301,6 +312,16 @@ function renderSpray() {
   const idx = Array.from({ length: 49 }, (_, k) => n + k).filter(i => i < h.time.length);
   const labels = idx.map(i => { const d = parse(h.time[i]); return `${DOW[d.getDay()]} ${hourLbl(d)}`; });
   const tickFmt = l => l.split(' ')[1];
+  chart('cDays', {
+    labels: dayStats.map(d => d.label), stacked: true, yMin: 0, yMax: 24, legend: false,
+    onPick: k => openSheet(daySheet(S.fc.daily.time.indexOf(dayStats[k].key))),
+    datasets: [
+      { label: 'Good', type: 'bar', data: dayStats.map(d => d.good), color: css('--good'), stack: 's' },
+      { label: 'Marginal', type: 'bar', data: dayStats.map(d => d.marginal), color: css('--warn'), stack: 's' },
+      { label: 'Poor', type: 'bar', data: dayStats.map(d => d.poor), color: css('--bad'), stack: 's' },
+    ],
+    tooltipFmt: c => `${c.dataset.label}: ${c.raw} h`,
+  });
   chart('cDt', {
     labels, now: 0, tickEvery: 6, tickFmt,
     datasets: [{ label: 'Delta T (°C)', data: idx.map(i => +S.rated[i].dT.toFixed(1)), color: series(1) }],
@@ -386,18 +407,6 @@ function renderDaily() {
   const lo = Math.min(...idx.map(i => d.temperature_2m_min[i])), hi = Math.max(...idx.map(i => d.temperature_2m_max[i]));
   const nm = S.normals;
 
-  const rows = idx.map(i => {
-    const dd = parse(d.time[i]), w = A.wx(d.weather_code[i]);
-    const a = ((d.temperature_2m_min[i] - lo) / (hi - lo || 1)) * 100, b = ((d.temperature_2m_max[i] - lo) / (hi - lo || 1)) * 100;
-    return `<div class="day-row" data-day="${i}">
-      <div class="d">${i === t ? 'Today' : DOW[dd.getDay()]}<small>${dateLbl(dd)}</small></div>
-      <div class="e" title="${esc(w.label)}">${w.icon}</div>
-      <div class="range"><span class="lo">${U.fmtT(d.temperature_2m_min[i])}</span><span class="track"><span class="fill" style="left:${a}%;right:${100 - b}%"></span></span><span class="hi">${U.fmtT(d.temperature_2m_max[i])}</span></div>
-      <div class="p">💧${d.precipitation_probability_max[i] ?? '–'}%<br>${U.fmtP(d.precipitation_sum[i])}</div>
-      <div class="w">${A.windArrow(d.wind_direction_10m_dominant[i], 14)} ${U.fmtW(d.wind_speed_10m_max[i])}<br>g${U.fmtW(d.wind_gusts_10m_max[i])} ${U.wU}</div>
-    </div>`;
-  }).join('');
-
   const labels = idx.map(i => dayLbl(parse(d.time[i])));
   const totalRain = sum(idx.map(i => d.precipitation_sum[i]));
   const totalEt = sum(idx.map(i => d.et0_fao_evapotranspiration[i]));
@@ -410,9 +419,8 @@ function renderDaily() {
       <div class="kpi"><div class="k">Warmest day</div><div class="v">${U.fmtT(hi)}</div></div>
       <div class="kpi"><div class="k">Coldest night</div><div class="v">${U.fmtT(lo)}</div></div>
     </div>
-    <div class="days">${rows}</div>
+    <div class="card"><h2>Highs and lows</h2><p class="sub">${U.tU}; bars span low to high${nm ? ', dashed lines = 10-year average' : ''}. Tap a day for its hours.</p><div class="chart-box tall"><canvas id="dT"></canvas></div></div>
     <div class="grid" style="margin-top:12px">
-      <div class="card"><h2>Highs and lows</h2><p class="sub">${U.tU}; bars span low to high${nm ? ', dashed lines = 10-year average' : ''}</p><div class="chart-box tall"><canvas id="dT"></canvas></div></div>
       <div class="card"><h2>Daily rain</h2><p class="sub">${U.pU} per day${nm ? '; dashed = 10-year average' : ''}</p><div class="chart-box"><canvas id="dP"></canvas></div></div>
       <div class="card"><h2>Water balance</h2><p class="sub">Running total of rain vs. reference crop water use (ET₀), ${U.pU}</p><div class="chart-box"><canvas id="dWb"></canvas></div></div>
       <div class="card"><h2>Peak wind and gusts</h2><p class="sub">${U.wU}</p><div class="chart-box"><canvas id="dW"></canvas></div></div>
@@ -425,19 +433,29 @@ function renderDaily() {
     ds.push({ label: 'Avg high', data: idx.map(i => +U.t(nm[A.mmdd(d.time[i])]?.tmax).toFixed(1)), color: series(8), dash: [5, 4], width: 1.5 });
     ds.push({ label: 'Avg low', data: idx.map(i => +U.t(nm[A.mmdd(d.time[i])]?.tmin).toFixed(1)), color: series(1), dash: [5, 4], width: 1.5 });
   }
-  chart('dT', { labels, datasets: ds, tooltipFmt: c => Array.isArray(c.raw) ? `Low ${Math.round(c.raw[0])}° / High ${Math.round(c.raw[1])}°` : `${c.dataset.label}: ${Math.round(c.raw)}°` });
+  const pick = k => openSheet(daySheet(idx[k]));
+  chart('dT', {
+    labels, datasets: ds, onPick: pick, legend: !!nm,
+    iconList: idx.map(i => A.wx(d.weather_code[i]).icon),
+    tooltipTitle: items => { const i = idx[items[0].dataIndex]; return `${labels[items[0].dataIndex]} · ${A.wx(d.weather_code[i]).label}`; },
+    tooltipFmt: c => {
+      if (!Array.isArray(c.raw)) return `${c.dataset.label}: ${Math.round(c.raw)}°`;
+      const i = idx[c.dataIndex];
+      return [`Low ${Math.round(c.raw[0])}° / High ${Math.round(c.raw[1])}°`, `Rain ${d.precipitation_probability_max[i] ?? '–'}% · ${U.fmtP(d.precipitation_sum[i])} ${U.pU}`, `Wind ${U.fmtW(d.wind_speed_10m_max[i])} g${U.fmtW(d.wind_gusts_10m_max[i])} ${U.wU} ${A.compass(d.wind_direction_10m_dominant[i])}`];
+    },
+  });
 
   const pds = [{ label: 'Rain', type: 'bar', data: idx.map(i => +U.p(d.precipitation_sum[i]).toFixed(U.pDec)), color: series(1) }];
   if (nm) pds.push({ label: '10-yr avg', data: idx.map(i => +U.p(nm[A.mmdd(d.time[i])]?.p).toFixed(U.pDec + 1)), color: css('--muted'), dash: [5, 4], width: 1.5 });
-  chart('dP', { labels, datasets: pds, beginAtZero: true, tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
+  chart('dP', { labels, datasets: pds, beginAtZero: true, onPick: pick, tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
 
   let cr = 0, ce = 0;
-  chart('dWb', { labels, beginAtZero: true, datasets: [
+  chart('dWb', { labels, beginAtZero: true, onPick: pick, datasets: [
     { label: 'Rain (cumulative)', data: idx.map(i => +(cr += U.p(d.precipitation_sum[i])).toFixed(2)), color: series(1) },
     { label: 'ET₀ (cumulative)', data: idx.map(i => +(ce += U.p(d.et0_fao_evapotranspiration[i])).toFixed(2)), color: series(2) },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
 
-  chart('dW', { labels, beginAtZero: true, datasets: [
+  chart('dW', { labels, beginAtZero: true, onPick: pick, datasets: [
     { label: 'Max wind', type: 'bar', data: idx.map(i => +U.w(d.wind_speed_10m_max[i]).toFixed(0)), color: series(1) },
     { label: 'Max gust', data: idx.map(i => +U.w(d.wind_gusts_10m_max[i]).toFixed(0)), color: series(2), points: true, width: 0 },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.wU}` });
@@ -510,11 +528,11 @@ function renderSeason() {
       ${nm ? `<div class="card"><h2>Monthly temperature vs normal</h2><p class="sub">Difference from 10-year normal, ${U.tU}</p><div class="chart-box"><canvas id="sTa"></canvas></div></div>
       <div class="card"><h2>Monthly rain vs normal</h2><p class="sub">% of 10-year normal (100 = normal)</p><div class="chart-box"><canvas id="sPa"></canvas></div></div>` : ''}
     </div>
-    <div class="card" style="margin-top:12px"><h2>Month by month</h2><div class="table-wrap"><table class="data">
+    <details class="tbl card" style="margin-top:12px"><summary>Month-by-month table</summary><div class="table-wrap"><table class="data">
       <thead><tr><th>Month</th><th>Avg temp</th><th>Normal</th><th>Odds warmer</th><th>Rain</th><th>Normal</th><th>Odds wetter</th></tr></thead>
       <tbody>${mrows.map(r => `<tr><td>${r.label}</td><td>${U.fmtT(r.t50)}</td><td>${r.nT != null ? U.fmtT(r.nT) : '–'}</td><td>${r.warmer != null ? Math.round(r.warmer * 100) + '%' : '–'}</td>
         <td>${U.fmtP(r.p50)} ${U.pU}</td><td>${r.nP != null ? U.fmtP(r.nP) + ' ' + U.pU : '–'}</td><td>${r.wetter != null ? Math.round(r.wetter * 100) + '%' : '–'}</td></tr>`).join('')}</tbody>
-    </table></div><p class="note">* partial month. “Odds warmer/wetter” = share of model runs above normal; around 50% means no clear signal.</p></div>`;
+    </table></div><p class="note">* partial month. “Odds warmer/wetter” = share of model runs above normal; around 50% means no clear signal.</p></details>`;
 
   const ds = [
     { label: '_p10', data: weeks.map(w => +U.t(w.p10).toFixed(1)), color: 'transparent', width: 0 },
@@ -528,11 +546,11 @@ function renderSeason() {
     const ta = mrows.map(r => +U.dt(r.t50 - r.nT).toFixed(1));
     chart('sTa', { labels: mrows.map(r => r.label), legend: false, datasets: [
       { label: 'vs normal', type: 'bar', data: ta, color: ta.map(v => (v >= 0 ? warmCol : coolCol)) },
-    ], tooltipFmt: c => `${c.raw >= 0 ? '+' : ''}${c.raw}${U.tU} vs normal` });
+    ], tooltipFmt: c => [`${c.raw >= 0 ? '+' : ''}${c.raw}${U.tU} vs normal`, `${Math.round(mrows[c.dataIndex].warmer * 100)}% of runs warmer`] });
     const pa = mrows.map(r => (r.nP ? Math.round((r.p50 / r.nP) * 100) : null));
     chart('sPa', { labels: mrows.map(r => r.label), legend: false, beginAtZero: true, bandList: [{ from: 99, to: 101, color: css('--axis') }], datasets: [
       { label: '% of normal', type: 'bar', data: pa, color: pa.map(v => (v >= 100 ? wetCol : dryCol)) },
-    ], tooltipFmt: c => `${c.raw}% of normal rain` });
+    ], tooltipFmt: c => [`${c.raw}% of normal rain`, `${Math.round(mrows[c.dataIndex].wetter * 100)}% of runs wetter`] });
   }
 }
 
@@ -562,24 +580,21 @@ function renderAgro() {
   const seasonRain = sum(dates.filter(x => x <= today).map(x => byDate.get(x).p));
   const gapNote = !arch && start < d.time[0] ? '<p class="note">Loading observed history since planting…</p>' : '';
 
-  // leaf wetness proxy: hours with RH ≥ 90% per day, next 7 days
-  const wetDays = [];
-  for (let k = 0; k < 7; k++) {
-    const key = d.time[t + k]; if (!key) break;
-    const hrs = h.time.map((x, i) => (x.startsWith(key) ? i : -1)).filter(i => i >= 0);
-    const wet = hrs.filter(i => h.relative_humidity_2m[i] >= 90 || h.precipitation[i] >= 0.1);
-    const wetT = wet.length ? sum(wet.map(i => h.temperature_2m[i])) / wet.length : null;
-    wetDays.push({ key, wet: wet.length, wetT });
-  }
-
-  const risk = [];
-  for (let i = t; i < d.time.length; i++) {
-    const lo = d.temperature_2m_min[i], hi = d.temperature_2m_max[i], dl = dayLbl(parse(d.time[i]));
-    if (lo <= -2.2) risk.push(['bad', `${dl}: hard freeze, low ${U.fmtT(lo)}`]);
-    else if (lo <= 0) risk.push(['', `${dl}: frost possible, low ${U.fmtT(lo)}`]);
-    if (hi >= 35) risk.push(['bad', `${dl}: heat stress, high ${U.fmtT(hi)}`]);
-    if (d.precipitation_sum[i] >= 25) risk.push(['', `${dl}: heavy rain ${U.fmtP(d.precipitation_sum[i])} ${U.pU}`]);
-  }
+  // Risk calendar: one row per risk, one column per forecast day.
+  const days16 = Array.from({ length: d.time.length - t }, (_, k) => t + k);
+  const wetHrs = days16.map(i => h.time.reduce((a, x, k) => a + (x.startsWith(d.time[i]) && (h.relative_humidity_2m[k] >= 90 || h.precipitation[k] >= 0.1) ? 1 : 0), 0));
+  const lvl = (v, warn, bad, below = false) => (v == null ? 'none' : below ? (v <= bad ? 'poor' : v <= warn ? 'marginal' : 'none') : (v >= bad ? 'poor' : v >= warn ? 'marginal' : 'none'));
+  const riskRows = [
+    ['Frost', i => d.temperature_2m_min[i], v => lvl(v, 0, -2.2, true), v => Math.round(U.t(v))],
+    ['Heat', i => d.temperature_2m_max[i], v => lvl(v, 32, 35), v => Math.round(U.t(v))],
+    ['Heavy rain', i => d.precipitation_sum[i], v => lvl(v, 12.7, 25), v => (v < 0.25 ? '' : U.fmtP(v).replace(/^0\./, '.'))],
+    ['High wind', i => d.wind_gusts_10m_max[i], v => lvl(v, 48, 64), v => Math.round(U.w(v))],
+    ['Leaf wetness', (i, k) => wetHrs[k], v => lvl(v, 10, 16), v => v || ''],
+  ];
+  const riskHdr = days16.map(i => { const dd = parse(d.time[i]); return `<th>${i === t ? 'Tdy' : DOW[dd.getDay()].slice(0, 2)}<br>${dd.getDate()}</th>`; }).join('');
+  const riskBody = riskRows.map(([name, get, rate, fmt]) => `<tr><th class="day">${name}</th>${days16.map((i, k) => {
+    const v = get(i, k); return `<td class="${rate(v)}" data-day="${i}">${v == null ? '' : fmt(v)}</td>`;
+  }).join('')}</tr>`).join('');
 
   // soil series: hourly where available (past 7 days + model horizon)
   const soilIdx = h.time.map((_, i) => i).filter(i => h.soil_temperature_6cm[i] != null && i % 3 === 0);
@@ -590,7 +605,13 @@ function renderAgro() {
   const rain7 = sum(d.precipitation_sum.slice(Math.max(0, t - 7), t)), et7 = sum(d.et0_fao_evapotranspiration.slice(Math.max(0, t - 7), t));
 
   $('#tab-agro').innerHTML = `
-    ${risk.length ? `<div class="card" style="margin-bottom:12px"><h2>Crop weather risks, next 16 days</h2>${risk.map(([c, m]) => `<div class="alert ${c}">${esc(m)}</div>`).join('')}</div>` : ''}
+    <div class="card" style="margin-bottom:12px">
+      <h2>Crop weather risk, next 16 days</h2>
+      <p class="sub">Numbers: low/high ${U.tU}, rain ${U.pU}, gust ${U.wU}, wet hours. Tap a day for details.</p>
+      <div class="spray-grid-wrap"><table class="spray-grid risk-grid"><thead><tr><th></th>${riskHdr}</tr></thead><tbody>${riskBody}</tbody></table></div>
+      <div class="legend"><span><span class="sw" style="background:var(--warn)"></span>Watch</span><span><span class="sw" style="background:var(--bad)"></span>High risk</span>
+        <span>Frost ≤ ${U.imp ? '32°F' : '0°C'} (≤ ${U.imp ? '28°F' : '-2°C'} high) · Heat ≥ ${U.imp ? '90°F' : '32°C'} · Rain ≥ ${U.imp ? '0.5 in' : '13 mm'} · Gust ≥ ${U.imp ? '30 mph' : '48 km/h'} · Wet ≥ 10 h</span></div>
+    </div>
     <div class="card">
       <h2>Growing degree days — ${esc(crop.name)}</h2>
       <p class="sub">Since ${dateLbl(parse(start))} (base ${st.gddBase}°F, cap ${st.gddCap}°F). Set crop and planting date in Settings.</p>
@@ -607,7 +628,6 @@ function renderAgro() {
       <div class="card"><h2>Soil moisture</h2><p class="sub">Volumetric water content (%) by depth — model estimate</p><div class="chart-box"><canvas id="aM"></canvas></div>
         <div class="legend">${['0–0.4″', '0.4–1.2″', '1.2–3.5″', '3.5–11″', '11–32″'].map((l, k) => `<span>${l}: <b>${smNow[k] != null ? Math.round(smNow[k] * 100) + '%' : '–'}</b></span>`).join('')}</div></div>
       <div class="card"><h2>Rain vs crop water use (ET₀)</h2><p class="sub">${U.pU} per day · past 7 days: rain ${U.fmtP(rain7)}, ET₀ ${U.fmtP(et7)}</p><div class="chart-box"><canvas id="aE"></canvas></div></div>
-      <div class="card"><h2>Leaf wetness (disease risk)</h2><p class="sub">Hours per day with humidity ≥ 90% or rain. Long wet periods at 60–85°F favor fungal disease.</p><div class="chart-box short"><canvas id="aL"></canvas></div></div>
     </div>`;
 
   const step = Math.max(1, Math.ceil(gRows.length / 120));
@@ -639,10 +659,6 @@ function renderAgro() {
     { label: 'Rain', type: 'bar', data: wbIdx.map(i => +U.p(d.precipitation_sum[i]).toFixed(U.pDec)), color: series(1) },
     { label: 'ET₀', type: 'bar', data: wbIdx.map(i => +U.p(d.et0_fao_evapotranspiration[i]).toFixed(U.pDec)), color: series(2) },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
-
-  chart('aL', { labels: wetDays.map(w => dayLbl(parse(w.key))), yMin: 0, yMax: 24, legend: false, datasets: [
-    { label: 'Wet hours', type: 'bar', data: wetDays.map(w => w.wet), color: series(3) },
-  ], tooltipFmt: c => `${c.raw} wet hours${wetDays[c.dataIndex].wetT != null ? `, avg ${U.fmtT(wetDays[c.dataIndex].wetT)}` : ''}` });
 }
 
 // ---------- SETTINGS ----------
@@ -694,6 +710,7 @@ function renderSettings() {
         <h2>Install on your phone</h2>
         <p class="sub" style="margin-bottom:6px">iPhone/iPad: open the app in Safari → Share → <b>Add to Home Screen</b>. Android: Chrome menu → <b>Install app</b>. On a computer: the install icon in the address bar (Chrome/Edge).</p>
         <p class="note">The last forecast is saved on the device, so it still opens with no signal in the field.</p>
+        <p class="note">Version ${esc(APP_VERSION)} · <a href="https://github.com/ktwbohn/bac-weather/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What’s new</a></p>
       </div>
     </div>`;
 
@@ -797,6 +814,7 @@ function wire() {
 }
 
 function start() {
+  $('#appVersion').textContent = `v${APP_VERSION}`;
   applyTheme();
   wire();
   if (!S.locs.length) { renderLocSelect(); setTab('settings'); status('Welcome! Add your farm or a field below to get started.'); return; }
@@ -809,5 +827,10 @@ function start() {
 if (window.Chart) start(); else window.addEventListener('load', start);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // When a newer version takes over, offer a reload so the new code runs.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) status('A new version of BAC Weather is ready. <button class="btn" onclick="location.reload()">Reload</button>');
+  });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

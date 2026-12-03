@@ -1,7 +1,8 @@
 // Offline support: cache the app shell and chart library. Weather data is cached by the app itself.
-const VERSION = 'bacwx-v1';
+importScripts('version.js');
+const VERSION = 'bacwx-' + self.APP_VERSION;
 const SHELL = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/ag.js', 'js/api.js', 'js/charts.js',
+  './', 'index.html', 'version.js', 'css/app.css', 'js/app.js', 'js/ag.js', 'js/api.js', 'js/charts.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js',
 ];

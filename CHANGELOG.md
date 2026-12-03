@@ -1,0 +1,15 @@
+# Changelog
+
+All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
+
+## 1.1.0 — 2026-12-03
+- Version number now tracked and shown in the app footer and Settings, with a "new version ready" reload prompt.
+- Cleaner, chart-first layout:
+  - Now: the 24 hour-cards are replaced by a 24-hour temperature chart with weather icons, a spray-rating strip and a rain-chance chart. Fewer, combined stat tiles. Alerts are compact chips.
+  - Spray: the spray-window list is replaced by a "spray hours per day" chart.
+  - 16-Day: the 16-row day list is replaced by the highs/lows chart with weather icons; tap any chart to open that day.
+  - Agronomy: the crop-risk list and leaf-wetness chart are replaced by a compact 16-day risk calendar (frost, heat, heavy rain, high wind, leaf wetness).
+  - Season: the month-by-month table is folded away; the odds of warmer/wetter now show in the chart tooltips.
+
+## 1.0.0 — 2026-12-03
+- First release: current conditions, spray planner (wind, gusts, Delta T, inversion, rain-free window), hourly and 16-day forecasts, 6-month seasonal outlook, growing degree days, soil temperature and moisture, offline support, installable on phone.

@@ -34,7 +34,7 @@ const bands = {
       const y1 = Math.max(top, Math.min(bottom, y.getPixelForValue(b.to)));
       const y2 = Math.max(top, Math.min(bottom, y.getPixelForValue(b.from)));
       c.fillStyle = b.color; c.fillRect(left, y1, right - left, y2 - y1);
-      if (b.label) { c.fillStyle = css('--muted'); c.font = '600 10px system-ui'; c.fillText(b.label, left + 4, y1 + 11); }
+      if (b.label) { c.fillStyle = css('--muted'); c.font = '600 10px system-ui'; c.textAlign = 'right'; c.fillText(b.label, right - 4, y1 + 11); c.textAlign = 'left'; }
     }
     c.restore();
   },
@@ -63,17 +63,46 @@ const arrows = {
   },
 };
 
+// Emoji/text above the plot: options.plugins.icons = { list: [], every: 1 }
+const icons = {
+  id: 'icons',
+  afterDatasetsDraw(chart, _a, opts) {
+    if (!opts.list) return;
+    const every = opts.every || 1, c = chart.ctx, top = chart.chartArea.top;
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.font = '15px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
+    opts.list.forEach((t, i) => { if (t && i % every === 0) c.fillText(t, chart.scales.x.getPixelForValue(i), top - 3); });
+    c.restore();
+  },
+};
+
+// Colored status ribbon under the x axis: options.plugins.ribbon = { colors: [] }
+const ribbon = {
+  id: 'ribbon',
+  afterDatasetsDraw(chart, _a, opts) {
+    if (!opts.colors) return;
+    const x = chart.scales.x, c = chart.ctx, y = chart.chartArea.bottom + 2;
+    const w = (x.getPixelForValue(1) - x.getPixelForValue(0)) || 4;
+    c.save();
+    opts.colors.forEach((col, i) => {
+      if (!col) return;
+      c.fillStyle = col;
+      c.fillRect(x.getPixelForValue(i) - w / 2 + 0.5, y, Math.max(1, w - 1), 6);
+    });
+    c.restore();
+  },
+};
+
 let registered = false;
 function ensure() {
   if (!window.Chart) return false;
-  if (!registered) { window.Chart.register(nowLine, bands, arrows); registered = true; }
+  if (!registered) { window.Chart.register(nowLine, bands, arrows, icons, ribbon); registered = true; }
   return true;
 }
 
 export function destroyAll() { for (const ch of live.values()) ch.destroy(); live.clear(); }
 
 // kind: 'line' | 'bar'. datasets: [{label, data, color, type?, dash?, fill?, stack?, hidden?}]
-export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked, now, bandList, dirs, tickEvery, tickFmt, tooltipFmt, legend = true, beginAtZero }) {
+export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked, now, bandList, dirs, tickEvery, tickFmt, tooltipFmt, tooltipTitle, legend = true, beginAtZero, iconList, iconEvery, ribbonColors, onPick, grace }) {
   if (!ensure()) return null;
   const el = document.getElementById(canvasId);
   if (!el) return null;
@@ -86,11 +115,11 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
       type: d.type || 'line',
       label: d.label,
       data: d.data,
-      borderColor: d.color,
+      borderColor: isBar && stacked ? surface : d.color,
       backgroundColor: isBar ? d.color : d.fillColor || d.color,
-      borderWidth: isBar ? 0 : (d.width ?? 2),
+      borderWidth: isBar ? (stacked ? { top: 2 } : 0) : (d.width ?? 2),
       borderDash: d.dash || [],
-      borderRadius: isBar ? 4 : 0,
+      borderRadius: isBar && !stacked ? 4 : 0,
       borderSkipped: isBar ? 'start' : undefined,
       barPercentage: 0.82, categoryPercentage: 0.9,
       pointRadius: d.points ? 3 : 0,
@@ -110,13 +139,18 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
     data: { labels, datasets: ds },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: dirs ? 18 : 4 } },
+      layout: { padding: { top: dirs || iconList ? 20 : 4 } },
       interaction: { mode: 'index', intersect: false },
+      onClick: onPick ? (_e, _els, ch) => {
+        const pts = ch.getElementsAtEventForMode(_e, 'index', { intersect: false }, false);
+        if (pts.length) onPick(pts[0].index);
+      } : undefined,
       scales: {
         x: {
           stacked: !!stacked,
           grid: { display: false }, border: { color: css('--axis') },
           ticks: {
+            padding: ribbonColors ? 12 : 3,
             color: muted, font: { size: 10 }, maxRotation: 0, autoSkip: !tickEvery,
             callback(v, i) {
               if (tickEvery && i % tickEvery) return null;
@@ -126,7 +160,7 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
           },
         },
         y: {
-          stacked: !!stacked, min: yMin, max: yMax, beginAtZero,
+          stacked: !!stacked, min: yMin, max: yMax, beginAtZero, grace,
           grid: { color: grid }, border: { display: false },
           ticks: { color: muted, font: { size: 10 }, maxTicksLimit: 6 },
           title: yTitle ? { display: true, text: yTitle, color: muted, font: { size: 11 } } : undefined,
@@ -134,15 +168,17 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
       },
       plugins: {
         legend: {
-          display: legend && datasets.length > 1, position: dirs ? 'bottom' : 'top', align: 'start',
+          display: legend && datasets.length > 1, position: dirs || iconList ? 'bottom' : 'top', align: 'start',
           labels: { color: ink2, boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3, font: { size: 11 }, filter: i => !i.text?.startsWith('_') },
         },
         tooltip: {
           backgroundColor: css('--surface'), titleColor: css('--ink'), bodyColor: ink2,
           borderColor: css('--ring'), borderWidth: 1, padding: 9, boxPadding: 4, usePointStyle: false,
           filter: i => !i.dataset.label?.startsWith('_') && i.raw != null,
-          callbacks: tooltipFmt ? { label: tooltipFmt } : {},
+          callbacks: { ...(tooltipFmt ? { label: tooltipFmt } : {}), ...(tooltipTitle ? { title: tooltipTitle } : {}) },
         },
+        icons: { list: iconList, every: iconEvery },
+        ribbon: { colors: ribbonColors },
         nowLine: { index: now },
         bands: { list: bandList || [] },
         arrows: { dirs, every: 3 },
