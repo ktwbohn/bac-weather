@@ -64,19 +64,22 @@ export function inversionRisk(t2, t80, windKmh, cloud, isDay) {
   return { level: 'low', lapse };
 }
 
+// All stored limits are metric (°C, km/h); Settings converts them for display when US units are chosen.
+export const SETTINGS_VERSION = 2;
 export const DEFAULT_SETTINGS = {
-  units: 'imperial',
+  settingsVersion: SETTINGS_VERSION,
+  units: 'metric',
   theme: 'auto',
-  crop: 'corn',
-  gddBase: 50, // °F
-  gddCap: 86, // °F
+  crop: 'canola',
+  gddBase: 5, // °C
+  gddCap: 35, // °C
   plantDate: '',
   rainfastHrs: 2,
-  windMin: 3, // mph
-  windMax: 10,
-  gustMax: 20,
-  tempHigh: 85, // °F caution (volatility / crop stress)
-  tempLow: 40, // °F reduced efficacy
+  windMin: 5, // km/h
+  windMax: 16,
+  gustMax: 32,
+  tempHigh: 29, // °C caution (volatility / crop stress)
+  tempLow: 4, // °C reduced efficacy
   dtLow: 2, // °C
   dtHigh: 8,
   dtMax: 10,
@@ -84,36 +87,51 @@ export const DEFAULT_SETTINGS = {
   rainProbMarginal: 30,
 };
 
-export const CROPS = {
-  corn: { name: 'Corn', base: 50, cap: 86 },
-  soybean: { name: 'Soybean', base: 50, cap: 86 },
-  wheat: { name: 'Wheat / small grains', base: 32, cap: 95 },
-  canola: { name: 'Canola', base: 41, cap: 95 },
-  alfalfa: { name: 'Alfalfa', base: 41, cap: 95 },
+export const CROPS = { // GDD base and upper cap, °C
+  canola: { name: 'Canola', base: 5, cap: 35 },
+  wheat: { name: 'Wheat / small grains', base: 0, cap: 35 },
+  barley: { name: 'Barley / oats', base: 0, cap: 35 },
+  pulses: { name: 'Peas / lentils', base: 5, cap: 35 },
+  corn: { name: 'Corn', base: 10, cap: 30 },
+  soybean: { name: 'Soybean', base: 10, cap: 30 },
+  alfalfa: { name: 'Alfalfa', base: 5, cap: 35 },
   custom: { name: 'Custom', base: null, cap: null },
 };
+
+// Version 1 stored limits in mph/°F and defaulted to US units and corn.
+// Move saved settings to metric storage and the new Canadian defaults, once.
+export function migrateSettings(saved) {
+  if (!saved || saved.settingsVersion >= SETTINGS_VERSION) return saved || {};
+  const out = { ...saved };
+  const mph = k => { if (out[k] != null) out[k] = Math.round(out[k] * 1.609344); };
+  const f = k => { if (out[k] != null) out[k] = Math.round(((out[k] - 32) * 5) / 9); };
+  ['windMin', 'windMax', 'gustMax'].forEach(mph);
+  ['tempHigh', 'tempLow'].forEach(f);
+  Object.assign(out, { units: 'metric', crop: 'canola', gddBase: 5, gddCap: 35, settingsVersion: SETTINGS_VERSION });
+  return out;
+}
 
 const SEV = { good: 0, marginal: 1, poor: 2 };
 
 // Rate one hour for spraying. Returns { level, reasons[], dT, inv }.
-export function sprayHour(h, i, s) {
+export function sprayHour(h, i, s, U = makeUnits('metric')) {
   const reasons = [];
   let level = 'good';
   const bump = (lv, msg) => { reasons.push({ lv, msg }); if (SEV[lv] > SEV[level]) level = lv; };
 
   const t = h.temperature_2m[i], rh = h.relative_humidity_2m[i];
-  const wind = kmhToMph(h.wind_speed_10m[i]), gust = kmhToMph(h.wind_gusts_10m[i]);
-  const tF = cToF(t);
+  const wind = h.wind_speed_10m[i], gust = h.wind_gusts_10m[i]; // km/h
   const dT = deltaT(t, rh);
   const inv = inversionRisk(t, h.temperature_80m[i], h.wind_speed_10m[i], h.cloud_cover[i], h.is_day[i]);
+  const W = v => `${U.fmtW(v)} ${U.wU}`, T = v => U.fmtT(v);
 
-  if (wind < s.windMin - 1) bump('poor', `Calm wind (${wind.toFixed(0)} mph): drift/inversion risk`);
-  else if (wind < s.windMin) bump('marginal', `Light wind (${wind.toFixed(0)} mph)`);
-  else if (wind > s.windMax + 5) bump('poor', `Wind too strong (${wind.toFixed(0)} mph)`);
-  else if (wind > s.windMax) bump('marginal', `Wind above ${s.windMax} mph (${wind.toFixed(0)})`);
+  if (wind < s.windMin - 2) bump('poor', `Calm wind (${W(wind)}): drift/inversion risk`);
+  else if (wind < s.windMin) bump('marginal', `Light wind (${W(wind)})`);
+  else if (wind > s.windMax + 8) bump('poor', `Wind too strong (${W(wind)})`);
+  else if (wind > s.windMax) bump('marginal', `Wind above limit (${W(wind)})`);
 
-  if (gust > s.gustMax) bump('poor', `Gusts ${gust.toFixed(0)} mph`);
-  else if (gust > s.gustMax - 5) bump('marginal', `Gusts ${gust.toFixed(0)} mph`);
+  if (gust > s.gustMax) bump('poor', `Gusts ${W(gust)}`);
+  else if (gust > s.gustMax - 8) bump('marginal', `Gusts ${W(gust)}`);
 
   if (dT != null) {
     if (dT > s.dtMax) bump('poor', `Delta T ${dT.toFixed(1)} (fast evaporation)`);
@@ -121,9 +139,9 @@ export function sprayHour(h, i, s) {
     else if (dT < s.dtLow) bump('marginal', `Delta T ${dT.toFixed(1)} (low: fine droplets linger)`);
   }
 
-  if (tF > s.tempHigh + 10) bump('poor', `Hot (${tF.toFixed(0)}°F)`);
-  else if (tF > s.tempHigh) bump('marginal', `Warm (${tF.toFixed(0)}°F): volatility risk`);
-  else if (tF < s.tempLow) bump('marginal', `Cool (${tF.toFixed(0)}°F): slower uptake`);
+  if (t > s.tempHigh + 6) bump('poor', `Hot (${T(t)})`);
+  else if (t > s.tempHigh) bump('marginal', `Warm (${T(t)}): volatility risk`);
+  else if (t < s.tempLow) bump('marginal', `Cool (${T(t)}): slower uptake`);
 
   if (inv.level === 'high') bump('poor', 'Temperature inversion likely');
   else if (inv.level === 'moderate') bump('marginal', 'Possible inversion');
@@ -139,7 +157,7 @@ export function sprayHour(h, i, s) {
   else if (maxProb >= s.rainProbPoor || sum >= 0.5) bump('poor', `Rain likely within ${s.rainfastHrs} h (${maxProb}%)`);
   else if (maxProb >= s.rainProbMarginal || sum >= 0.1) bump('marginal', `Rain chance ${maxProb}% within ${s.rainfastHrs} h`);
 
-  return { level, reasons, dT, inv, wind, gust, tF };
+  return { level, reasons, dT, inv, wind, gust };
 }
 
 // Contiguous runs of 'good' hours of at least minLen, starting at `from`.
@@ -157,10 +175,10 @@ export function sprayWindows(rated, times, from, minLen = 2) {
   return out;
 }
 
-// Growing degree days (°F) using the modified (cap/floor) method.
+// Growing degree days (°C) using the modified (cap/floor) method. Base and cap in °C.
 export function gddDay(tmaxC, tminC, base, cap) {
   if (tmaxC == null || tminC == null) return null;
-  let hi = Math.min(cToF(tmaxC), cap), lo = Math.min(cToF(tminC), cap);
+  let hi = Math.min(tmaxC, cap), lo = Math.min(tminC, cap);
   hi = Math.max(hi, base); lo = Math.max(lo, base);
   return Math.max(0, (hi + lo) / 2 - base);
 }

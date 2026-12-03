@@ -2,6 +2,11 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.4.0 — 2026-12-03
+- Canadian defaults: °C, km/h and mm, and canola as the default crop (GDD base 5 °C, cap 35 °C). Existing installs switch over once; you can still pick US units in Settings.
+- Spray limits, spray messages, the planner grid and growing degree days now all follow the unit setting. Limits are stored in metric (wind 5–16 km/h, gusts under 32 km/h, 4–29 °C).
+- Crop list adds barley/oats and peas/lentils.
+
 ## 1.3.0 — 2026-12-03
 - The section menu moved to a tab bar fixed at the bottom of the screen, with an icon for each section. It stays on top while you scroll and is slightly see-through.
 

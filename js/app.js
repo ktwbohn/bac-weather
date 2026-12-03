@@ -8,7 +8,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- state ----------
 const S = {
-  settings: { ...A.DEFAULT_SETTINGS, ...API.store.get('settings', {}) },
+  settings: { ...A.DEFAULT_SETTINGS, ...A.migrateSettings(API.store.get('settings', null)) },
   locs: API.store.get('locations', []),
   activeId: API.store.get('activeLoc', null),
   tab: API.store.get('tab', 'now'),
@@ -120,7 +120,7 @@ function derive() {
   const h = S.fc.hourly, cur = S.fc.current.time;
   S.nowIdx = Math.max(0, h.time.indexOf(cur.slice(0, 13) + ':00'));
   S.todayIdx = Math.max(0, S.fc.daily.time.indexOf(cur.slice(0, 10)));
-  S.rated = h.time.map((_, i) => A.sprayHour(h, i, S.settings));
+  S.rated = h.time.map((_, i) => A.sprayHour(h, i, S.settings, U));
 }
 
 function plantDate() {
@@ -224,7 +224,7 @@ function renderNow() {
           <div class="stat"><div class="k">Delta T · inversion</div><div class="v">${round(dT, 1)}<small> °C · ${inv.level}</small></div></div>
           <div class="stat"><div class="k">Rain 24 h · last 7 d</div><div class="v">${U.fmtP(rain24)}<small> · ${U.fmtP(rainPast7)} ${U.pU}</small></div></div>
           <div class="stat"><div class="k">ET₀ today</div><div class="v">${U.fmtP(d.et0_fao_evapotranspiration[t])}<small> ${U.pU}</small></div></div>
-          <div class="stat"><div class="k">Soil temp 2″</div><div class="v">${U.fmtT(soil)}</div></div>
+          <div class="stat"><div class="k">Soil temp ${U.imp ? "2″" : "6 cm"}</div><div class="v">${U.fmtT(soil)}</div></div>
         </div>
       </div>
       ${sprayNowCard()}
@@ -256,6 +256,8 @@ function renderNow() {
   });
 }
 
+// Soil-moisture layer labels in the chosen units.
+const SM_LABELS = () => (U.imp ? ['0–0.4″', '0.4–1.2″', '1.2–3.5″', '3.5–11″', '11–32″'] : ['0–1 cm', '1–3 cm', '3–9 cm', '9–27 cm', '27–81 cm']);
 const levelColor = l => css({ good: '--good', marginal: '--warn', poor: '--bad' }[l]);
 function ratingLegend() {
   return `<div class="legend"><span><span class="sw" style="background:var(--good)"></span>Good to spray</span>
@@ -278,7 +280,7 @@ function renderSpray() {
       const i = b + hr;
       if (i < n) { cells += `<td class="past"></td>`; continue; }
       const r = S.rated[i];
-      cells += `<td class="${r.level}${i === n ? ' now' : ''}" data-hour="${i}" title="${esc(r.reasons.map(x => x.msg).join('; ') || 'Good')}">${Math.round(r.wind)}</td>`;
+      cells += `<td class="${r.level}${i === n ? ' now' : ''}" data-hour="${i}" title="${esc(r.reasons.map(x => x.msg).join('; ') || 'Good')}">${U.fmtW(r.wind)}</td>`;
     }
     rows += `<tr><th class="day">${day === 0 ? 'Today' : dayLbl(parse(h.time[b]))}</th>${cells}</tr>`;
   }
@@ -299,10 +301,10 @@ function renderSpray() {
     </div>
     <div class="card" style="margin-top:12px">
       <h2>7-day spray planner</h2>
-      <p class="sub">Each cell is one hour; the number is wind speed (mph). Tap an hour for the full breakdown.</p>
+      <p class="sub">Each cell is one hour; the number is wind speed (${U.wU}). Tap an hour for the full breakdown.</p>
       <div class="spray-grid-wrap"><table class="spray-grid"><thead><tr><th></th>${hdr}</tr></thead><tbody>${rows}</tbody></table></div>
       ${ratingLegend()}
-      <p class="note">Limits: wind ${s.windMin}–${s.windMax} mph, gusts &lt; ${s.gustMax} mph, Delta T ${s.dtLow}–${s.dtHigh} °C, temp ${s.tempLow}–${s.tempHigh} °F, no rain within ${s.rainfastHrs} h, no inversion. Change these in Settings to match your product label.</p>
+      <p class="note">Limits: wind ${U.fmtW(s.windMin)}–${U.fmtW(s.windMax)} ${U.wU}, gusts &lt; ${U.fmtW(s.gustMax)} ${U.wU}, Delta T ${s.dtLow}–${s.dtHigh} °C, temp ${Math.round(U.t(s.tempLow))}–${Math.round(U.t(s.tempHigh))} ${U.tU}, no rain within ${s.rainfastHrs} h, no inversion. Change these in Settings to match your product label.</p>
     </div>
     <div class="grid" style="margin-top:12px">
       <div class="card"><h2>Delta T, next 48 h</h2><p class="sub">°C. Green band = ideal ${s.dtLow}–${s.dtHigh}; yellow = caution up to ${s.dtMax}.</p><div class="chart-box"><canvas id="cDt"></canvas></div></div>
@@ -329,7 +331,7 @@ function renderSpray() {
     bandList: [{ from: s.dtLow, to: s.dtHigh, color: css('--band'), label: 'ideal' }, { from: s.dtHigh, to: s.dtMax, color: 'rgba(250,178,25,0.12)' }],
     beginAtZero: true,
   });
-  const wMin = U.imp ? s.windMin : s.windMin * 1.609, wMax = U.imp ? s.windMax : s.windMax * 1.609;
+  const wMin = U.w(s.windMin), wMax = U.w(s.windMax);
   chart('cSw', {
     labels, now: 0, tickEvery: 6, tickFmt, dirs: idx.map(i => h.wind_direction_10m[i]),
     datasets: [
@@ -569,10 +571,11 @@ function renderAgro() {
   const dates = [...byDate.keys()].filter(x => x >= start).sort();
   const today = d.time[t];
   let acc = 0, accN = 0;
+  const gf = U.imp ? 9 / 5 : 1; // GDD are computed in °C; show °F-based GDD for US units
   const gRows = dates.map(x => {
-    const v = byDate.get(x), g = A.gddDay(v.tmax, v.tmin, st.gddBase, st.gddCap) ?? 0;
+    const v = byDate.get(x), g = (A.gddDay(v.tmax, v.tmin, st.gddBase, st.gddCap) ?? 0) * gf;
     acc += g;
-    const n0 = nm?.[A.mmdd(x)]; accN += n0 ? A.gddDay(n0.tmax, n0.tmin, st.gddBase, st.gddCap) : 0;
+    const n0 = nm?.[A.mmdd(x)]; accN += n0 ? A.gddDay(n0.tmax, n0.tmin, st.gddBase, st.gddCap) * gf : 0;
     return { x, g, acc, accN, fut: x > today };
   });
   const gToday = gRows.filter(r => !r.fut).at(-1);
@@ -615,7 +618,7 @@ function renderAgro() {
     </div>
     <div class="card">
       <h2>Growing degree days — ${esc(crop.name)}</h2>
-      <p class="sub">Since ${dateLbl(parse(start))} (base ${st.gddBase}°F, cap ${st.gddCap}°F). Set crop and planting date in Settings.</p>
+      <p class="sub">Since ${dateLbl(parse(start))} (base ${U.fmtT(st.gddBase)}, cap ${U.fmtT(st.gddCap)}; GDD in ${U.tU}). Set crop and planting date in Settings.</p>
       <div class="kpis">
         <div class="kpi"><div class="k">GDD to date</div><div class="v">${gToday ? Math.round(gToday.acc) : '–'}</div><div class="d">${nm && gToday ? `${gToday.acc - gToday.accN >= 0 ? '+' : ''}${Math.round(gToday.acc - gToday.accN)} vs 10-yr avg` : ''}</div></div>
         <div class="kpi"><div class="k">Next 7 days</div><div class="v">+${Math.round(sum(g7.map(r => r.g)))}</div></div>
@@ -625,9 +628,9 @@ function renderAgro() {
       <div class="chart-box tall"><canvas id="aG"></canvas></div>${gapNote}
     </div>
     <div class="grid" style="margin-top:12px">
-      <div class="card"><h2>Soil temperature</h2><p class="sub">${U.tU} by depth · 2″ now ${U.fmtT(soilNow)}. Dashed line = 50°F planting guide.</p><div class="chart-box"><canvas id="aS"></canvas></div></div>
+      <div class="card"><h2>Soil temperature</h2><p class="sub">${U.tU} by depth · ${U.imp ? "2″" : "6 cm"} now ${U.fmtT(soilNow)}. Dashed line = ${U.imp ? "50°F" : "10°C"} planting guide.</p><div class="chart-box"><canvas id="aS"></canvas></div></div>
       <div class="card"><h2>Soil moisture</h2><p class="sub">Volumetric water content (%) by depth — model estimate</p><div class="chart-box"><canvas id="aM"></canvas></div>
-        <div class="legend">${['0–0.4″', '0.4–1.2″', '1.2–3.5″', '3.5–11″', '11–32″'].map((l, k) => `<span>${l}: <b>${smNow[k] != null ? Math.round(smNow[k] * 100) + '%' : '–'}</b></span>`).join('')}</div></div>
+        <div class="legend">${SM_LABELS().map((l, k) => `<span>${l}: <b>${smNow[k] != null ? Math.round(smNow[k] * 100) + '%' : '–'}</b></span>`).join('')}</div></div>
       <div class="card"><h2>Rain vs crop water use (ET₀)</h2><p class="sub">${U.pU} per day · past 7 days: rain ${U.fmtP(rain7)}, ET₀ ${U.fmtP(et7)}</p><div class="chart-box"><canvas id="aE"></canvas></div></div>
     </div>`;
 
@@ -645,13 +648,13 @@ function renderAgro() {
   const fifty = U.imp ? 50 : 10;
   chart('aS', { labels: soilLbl, now: nowPos, tickEvery: 16, tickFmt: l => l.split(' ')[0], bandList: [{ from: fifty - 0.3, to: fifty + 0.3, color: css('--axis') }], datasets: [
     { label: 'Surface', data: soilIdx.map(i => +U.t(h.soil_temperature_0cm[i]).toFixed(1)), color: series(2) },
-    { label: '2″', data: soilIdx.map(i => +U.t(h.soil_temperature_6cm[i]).toFixed(1)), color: series(1) },
-    { label: '7″', data: soilIdx.map(i => +U.t(h.soil_temperature_18cm[i]).toFixed(1)), color: series(3) },
-    { label: '21″', data: soilIdx.map(i => +U.t(h.soil_temperature_54cm[i]).toFixed(1)), color: series(7) },
+    { label: U.imp ? '2″' : '6 cm', data: soilIdx.map(i => +U.t(h.soil_temperature_6cm[i]).toFixed(1)), color: series(1) },
+    { label: U.imp ? '7″' : '18 cm', data: soilIdx.map(i => +U.t(h.soil_temperature_18cm[i]).toFixed(1)), color: series(3) },
+    { label: U.imp ? '21″' : '54 cm', data: soilIdx.map(i => +U.t(h.soil_temperature_54cm[i]).toFixed(1)), color: series(7) },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw}${U.tU}` });
 
   chart('aM', { labels: soilLbl, now: nowPos, tickEvery: 16, tickFmt: l => l.split(' ')[0], datasets: [
-    ['0_to_1', '0–0.4″'], ['1_to_3', '0.4–1.2″'], ['3_to_9', '1.2–3.5″'], ['9_to_27', '3.5–11″'], ['27_to_81', '11–32″'],
+    ...['0_to_1', '1_to_3', '3_to_9', '9_to_27', '27_to_81'].map((k, j) => [k, SM_LABELS()[j]]),
   ].map(([k, l], j) => ({ label: l, data: soilIdx.map(i => Math.round(h[`soil_moisture_${k}cm`][i] * 1000) / 10), color: series([2, 4, 1, 3, 7][j]) })),
   tooltipFmt: c => `${c.dataset.label}: ${c.raw}%` });
 
@@ -665,7 +668,9 @@ function renderAgro() {
 // ---------- SETTINGS ----------
 function renderSettings() {
   const s = S.settings;
-  const num = (k, label, step = 1) => `<label>${label}<input type="number" step="${step}" data-set="${k}" value="${s[k]}"></label>`;
+  // Limits are stored metric; show and edit them in the chosen units. kind: 'w' wind, 't' temperature.
+  const toDisp = (kind, v) => (!U.imp || !kind ? v : kind === 'w' ? Math.round(v / 1.609344) : Math.round(A.cToF(v)));
+  const num = (k, label, step = 1, kind = '') => `<label>${label}<input type="number" step="${step}" data-set="${k}" data-kind="${kind}" value="${toDisp(kind, s[k])}"></label>`;
   $('#tab-settings').innerHTML = `
     <div class="grid">
       <div class="card">
@@ -674,13 +679,13 @@ function renderSettings() {
         <ul class="loc-list">${S.locs.map(l => `<li><div><b>${esc(l.name)}</b><div class="coords">${l.lat.toFixed(4)}, ${l.lon.toFixed(4)}</div></div>
           <div class="btn-row"><button class="btn" data-use="${l.id}">${l.id === S.activeId ? 'Viewing' : 'View'}</button><button class="btn" data-rename="${l.id}">Rename</button><button class="btn danger" data-del="${l.id}">Remove</button></div></li>`).join('') || '<li>No locations yet.</li>'}</ul>
         <div class="form" style="margin-top:12px">
-          <label>Search town or place<input id="geoQ" placeholder="e.g. Ames, Iowa" autocomplete="off"></label>
+          <label>Search town or place<input id="geoQ" placeholder="e.g. Saskatoon" autocomplete="off"></label>
           <ul class="results" id="geoRes"></ul>
           <div class="btn-row"><button class="btn primary" id="addGps">Add my current location</button></div>
           <details><summary class="sub" style="cursor:pointer">Enter coordinates for a field</summary>
             <div class="form" style="margin-top:8px">
-              <label>Field name<input id="mName" placeholder="North 80"></label>
-              <div class="row"><label>Latitude<input id="mLat" type="number" step="0.0001" placeholder="42.0300"></label><label>Longitude<input id="mLon" type="number" step="0.0001" placeholder="-93.6200"></label></div>
+              <label>Field name<input id="mName" placeholder="NE quarter"></label>
+              <div class="row"><label>Latitude<input id="mLat" type="number" step="0.0001" placeholder="52.1300"></label><label>Longitude<input id="mLon" type="number" step="0.0001" placeholder="-106.6700"></label></div>
               <button class="btn" id="mAdd">Add field</button>
             </div></details>
         </div>
@@ -688,21 +693,21 @@ function renderSettings() {
       <div class="card form">
         <h2>Display</h2>
         <div class="row">
-          <label>Units<select data-set="units"><option value="imperial">US (°F, mph, in)</option><option value="metric">Metric (°C, km/h, mm)</option></select></label>
+          <label>Units<select data-set="units"><option value="metric">Canadian / metric (°C, km/h, mm)</option><option value="imperial">US (°F, mph, in)</option></select></label>
           <label>Theme<select data-set="theme"><option value="auto">Match device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
         </div>
         <h2 style="margin-top:8px">Crop and growing degree days</h2>
         <div class="row">
           <label>Crop<select data-set="crop">${Object.entries(A.CROPS).map(([k, c]) => `<option value="${k}">${c.name}</option>`).join('')}</select></label>
           <label>Planting date<input type="date" data-set="plantDate" value="${s.plantDate || plantDate()}"></label>
-          ${num('gddBase', 'GDD base (°F)')}${num('gddCap', 'GDD upper cap (°F)')}
+          ${num('gddBase', `GDD base (${U.tU})`, 1, 't')}${num('gddCap', `GDD upper cap (${U.tU})`, 1, 't')}
         </div>
       </div>
       <div class="card form">
         <h2>Spray limits</h2>
-        <p class="sub">Match these to your product label. Wind in mph, temperature in °F, Delta T in °C.</p>
-        <div class="row">${num('windMin', 'Min wind')}${num('windMax', 'Max wind')}${num('gustMax', 'Max gust')}</div>
-        <div class="row">${num('tempLow', 'Min temp')}${num('tempHigh', 'Max temp')}${num('rainfastHrs', 'Rain-free hours needed')}</div>
+        <p class="sub">Match these to your product label. Wind in ${U.wU}, temperature in ${U.tU}, Delta T in °C.</p>
+        <div class="row">${num('windMin', 'Min wind', 1, 'w')}${num('windMax', 'Max wind', 1, 'w')}${num('gustMax', 'Max gust', 1, 'w')}</div>
+        <div class="row">${num('tempLow', 'Min temp', 1, 't')}${num('tempHigh', 'Max temp', 1, 't')}${num('rainfastHrs', 'Rain-free hours needed')}</div>
         <div class="row">${num('dtLow', 'Delta T low', 0.5)}${num('dtHigh', 'Delta T ideal max', 0.5)}${num('dtMax', 'Delta T hard max', 0.5)}</div>
         <div class="row">${num('rainProbMarginal', 'Rain % = caution')}${num('rainProbPoor', 'Rain % = no spray')}</div>
         <div class="btn-row"><button class="btn" id="resetSpray">Reset to defaults</button></div>
@@ -719,13 +724,14 @@ function renderSettings() {
     if (el.tagName === 'SELECT') el.value = s[el.dataset.set];
     el.onchange = () => {
       const k = el.dataset.set;
-      s[k] = el.type === 'number' ? Number(el.value) : el.value;
+      const kind = el.dataset.kind, v = Number(el.value);
+      s[k] = el.type !== 'number' ? el.value : !U.imp || !kind ? v : kind === 'w' ? Math.round(v * 1.609344) : Math.round(((v - 32) * 5) / 9 * 10) / 10;
       if (k === 'crop' && A.CROPS[s.crop].base != null) { s.gddBase = A.CROPS[s.crop].base; s.gddCap = A.CROPS[s.crop].cap; }
       saveSettings();
       if (k === 'theme') applyTheme();
       if (S.fc) derive();
       if (k === 'plantDate' && activeLoc()) loadExtras(activeLoc());
-      if (k === 'crop') renderSettings();
+      if (k === 'crop' || k === 'units') renderSettings();
     };
   });
   $('#resetSpray').onclick = () => {
@@ -815,6 +821,7 @@ function wire() {
 }
 
 function start() {
+  API.store.set('settings', S.settings); // keep any one-time settings migration
   $('#appVersion').textContent = `v${APP_VERSION}`;
   applyTheme();
   wire();

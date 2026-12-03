@@ -22,10 +22,10 @@ Each hour gets **Good**, **Marginal** or **Poor**, whichever of these checks is 
 
 | Check | Good | Marginal | Poor |
 |---|---|---|---|
-| Wind (10 m) | 3–10 mph | 2–3 or 10–15 mph | < 2 or > 15 mph |
-| Gusts | < 15 mph | 15–20 mph | > 20 mph |
+| Wind (10 m) | 5–16 km/h | 3–5 or 16–24 km/h | < 3 or > 24 km/h |
+| Gusts | < 24 km/h | 24–32 km/h | > 32 km/h |
 | Delta T | 2–8 °C | < 2 or 8–10 °C | > 10 °C |
-| Temperature | 40–85 °F | < 40 or 85–95 °F | > 95 °F |
+| Temperature | 4–29 °C | < 4 or 29–35 °C | > 35 °C |
 | Inversion (80 m temp − 2 m temp, wind, sky) | low | moderate | high |
 | Rain in the next 2 h (rain-free window) | < 30 % | 30–50 % | ≥ 50 %, or raining |
 
