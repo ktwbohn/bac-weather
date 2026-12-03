@@ -24,19 +24,20 @@ export function makeUnits(system) {
 }
 
 const WMO = {
-  0: ['Clear', '☀️', '🌙'], 1: ['Mostly clear', '🌤️', '🌙'], 2: ['Partly cloudy', '⛅', '☁️'], 3: ['Overcast', '☁️', '☁️'],
-  45: ['Fog', '🌫️'], 48: ['Freezing fog', '🌫️'],
-  51: ['Light drizzle', '🌦️'], 53: ['Drizzle', '🌦️'], 55: ['Heavy drizzle', '🌧️'],
-  56: ['Freezing drizzle', '🌧️'], 57: ['Freezing drizzle', '🌧️'],
-  61: ['Light rain', '🌦️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'],
-  66: ['Freezing rain', '🧊'], 67: ['Freezing rain', '🧊'],
-  71: ['Light snow', '🌨️'], 73: ['Snow', '🌨️'], 75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'],
-  80: ['Showers', '🌦️'], 81: ['Showers', '🌧️'], 82: ['Violent showers', '⛈️'],
-  85: ['Snow showers', '🌨️'], 86: ['Snow showers', '❄️'],
-  95: ['Thunderstorm', '⛈️'], 96: ['T-storm, hail', '⛈️'], 99: ['T-storm, hail', '⛈️'],
+  0: ['Clear', 'clear-day', 'clear-night'], 1: ['Mostly clear', 'partly-day', 'partly-night'], 2: ['Partly cloudy', 'partly-day', 'partly-night'], 3: ['Overcast', 'cloud'],
+  45: ['Fog', 'fog'], 48: ['Freezing fog', 'fog'],
+  51: ['Light drizzle', 'drizzle'], 53: ['Drizzle', 'drizzle'], 55: ['Heavy drizzle', 'rain'],
+  56: ['Freezing drizzle', 'freezing'], 57: ['Freezing drizzle', 'freezing'],
+  61: ['Light rain', 'drizzle'], 63: ['Rain', 'rain'], 65: ['Heavy rain', 'rain'],
+  66: ['Freezing rain', 'freezing'], 67: ['Freezing rain', 'freezing'],
+  71: ['Light snow', 'snow'], 73: ['Snow', 'snow'], 75: ['Heavy snow', 'snow'], 77: ['Snow grains', 'snow'],
+  80: ['Showers', 'showers'], 81: ['Showers', 'rain'], 82: ['Violent showers', 'thunder'],
+  85: ['Snow showers', 'snow'], 86: ['Snow showers', 'snow'],
+  95: ['Thunderstorm', 'thunder'], 96: ['T-storm, hail', 'thunder'], 99: ['T-storm, hail', 'thunder'],
 };
+// icon is a key for js/icons.js
 export function wx(code, isDay = 1) {
-  const e = WMO[code] || ['–', '·'];
+  const e = WMO[code] || ['–', 'none'];
   return { label: e[0], icon: !isDay && e[2] ? e[2] : e[1] };
 }
 

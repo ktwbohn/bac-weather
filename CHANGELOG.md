@@ -2,6 +2,11 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.7.0 — 2026-12-03
+- New weather icons: one consistent drawn set (sun, moon, cloud, rain, snow, storm and more) replaces emoji in the Now card, charts and day details, so they look the same on every phone and computer.
+- Cleaner, more polished look: brand tile in the header matching the app icon, larger location name with a dropdown arrow, soft card shadows, tinted current-conditions card (day or night), small-caps labels on stat tiles, a spray-status card coloured by its rating, alert chips with a warning icon, and a pill behind the active tab.
+- Fixed: data tables (Season and Crop tabs) were missing their styling because of a stray CSS rule.
+
 ## 1.6.0 — 2026-12-03
 - New "Hail risk" map layer: the app scans every radar frame from the last 3 hours and marks the most intense storm cores (50+, 100+ and 200+ mm/h, roughly 50, 55 and 60 dBZ) as hail possible, likely, or large hail likely. It rescans when you pan or zoom.
 - Saved fields under a storm core are remembered on the phone for 14 days, so you can see which fields to scout after the radar window has passed. A field is only checked while it's in view on the map.

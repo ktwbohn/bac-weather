@@ -4,7 +4,7 @@ const VERSION = 'bacwx-' + self.APP_VERSION;
 const SHELL = [
   './', 'index.html', 'version.js', 'css/app.css', 'js/app.js', 'js/ag.js', 'js/api.js', 'js/charts.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
-  'js/map.js',
+  'js/map.js', 'js/icons.js',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',

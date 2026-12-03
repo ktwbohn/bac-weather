@@ -2,6 +2,7 @@ import * as A from './ag.js';
 import * as API from './api.js';
 import { chart, destroyAll, series, css } from './charts.js';
 import { renderMap, leaveMap } from './map.js';
+import { wxSvg, wxImg } from './icons.js';
 
 const APP_VERSION = self.APP_VERSION || 'dev';
 const $ = sel => document.querySelector(sel);
@@ -153,13 +154,15 @@ function nextWindowText() {
 function sprayNowCard() {
   const r = S.rated[S.nowIdx];
   const reasons = r.reasons.length ? r.reasons.map(x => esc(x.msg)).join(' · ') : 'All conditions within your limits.';
-  return `<div class="card spray-now">
+  return `<div class="card spray-now lvl-${r.level}">
     <h2>Spray conditions now</h2>
     <div>${pill(r.level, { good: 'Good to spray', marginal: 'Use caution', poor: 'Don’t spray' }[r.level])}</div>
     <div class="sub" style="margin:0">${reasons}</div>
     <div><b>${esc(nextWindowText())}</b></div>
   </div>`;
 }
+
+const WARN_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
 
 function alerts() {
   const h = S.fc.hourly, n = S.nowIdx, out = [];
@@ -176,7 +179,7 @@ function alerts() {
   if (maxT >= 35) out.push(['bad', `Heat stress: high of ${U.fmtT(maxT)} in the next 48 h.`]);
   const storms = next24.filter(i => h.weather_code[i] >= 95).length;
   if (storms) out.push(['bad', `Thunderstorms possible in the next 24 h.`]);
-  return out.length ? `<div class="chips">${out.map(([c, m]) => `<span class="chip ${c}">${esc(m)}</span>`).join('')}</div>` : '';
+  return out.length ? `<div class="chips">${out.map(([c, m]) => `<span class="chip ${c}">${WARN_ICON}${esc(m)}</span>`).join('')}</div>` : '';
 }
 
 function hourSheet(i) {
@@ -209,16 +212,16 @@ function renderNow() {
   $('#tab-now').innerHTML = `
     ${alerts()}
     <div class="grid">
-      <div class="card">
+      <div class="card hero-card ${c.is_day ? 'day' : 'night'}">
         <div class="hero">
-          <div class="emoji">${w.icon}</div>
+          <div class="emoji">${wxSvg(w.icon, 76)}</div>
           <div>
             <div class="big">${U.fmtT(c.temperature_2m)}</div>
           </div>
           <div>
             <div class="wx">${esc(w.label)}</div>
             <div class="feels">Feels ${U.fmtT(c.apparent_temperature)} · H ${U.fmtT(d.temperature_2m_max[t])} L ${U.fmtT(d.temperature_2m_min[t])} · Dew ${U.fmtT(c.dew_point_2m)}</div>
-            <div class="feels">☀ ${clock(d.sunrise[t])} – ${clock(d.sunset[t])} · ${U.imp ? round((c.pressure_msl ?? c.surface_pressure) * 0.02953, 2) + ' inHg' : round(c.pressure_msl ?? c.surface_pressure) + ' hPa'}</div>
+            <div class="feels">Sun ${clock(d.sunrise[t])} – ${clock(d.sunset[t])} · ${U.imp ? round((c.pressure_msl ?? c.surface_pressure) * 0.02953, 2) + ' inHg' : round(c.pressure_msl ?? c.surface_pressure) + ' hPa'}</div>
           </div>
         </div>
         <div class="stats">
@@ -245,7 +248,7 @@ function renderNow() {
   const title = items => { const i = idx[items[0].dataIndex]; const dd = parse(h.time[i]); return `${dayLbl(dd)} ${hourLbl(dd)} · ${A.wx(h.weather_code[i], h.is_day[i]).label}`; };
   chart('n24', {
     labels, now: 0, tickEvery: 3, grace: '10%', legend: false,
-    iconList: idx.map(i => A.wx(h.weather_code[i], h.is_day[i]).icon), iconEvery: 3,
+    iconList: idx.map(i => wxImg(A.wx(h.weather_code[i], h.is_day[i]).icon)), iconEvery: 3,
     ribbonColors: idx.map(i => levelColor(S.rated[i].level)),
     onPick: k => openSheet(hourSheet(idx[k])),
     datasets: [{ label: 'Temperature', data: idx.map(i => +U.t(h.temperature_2m[i]).toFixed(1)), color: series(2) }],
@@ -442,7 +445,7 @@ function renderDaily() {
   const pick = k => openSheet(daySheet(idx[k]));
   chart('dT', {
     labels, datasets: ds, onPick: pick, legend: !!nm,
-    iconList: idx.map(i => A.wx(d.weather_code[i]).icon),
+    iconList: idx.map(i => wxImg(A.wx(d.weather_code[i]).icon)),
     tooltipTitle: items => { const i = idx[items[0].dataIndex]; return `${labels[items[0].dataIndex]} · ${A.wx(d.weather_code[i]).label}`; },
     tooltipFmt: c => {
       if (!Array.isArray(c.raw)) return `${c.dataset.label}: ${Math.round(c.raw)}°`;
@@ -472,7 +475,7 @@ function daySheet(i) {
   const hrs = h.time.map((x, k) => (x.startsWith(key) ? k : -1)).filter(k => k >= 0);
   const good = hrs.filter(k => S.rated[k].level === 'good' && k >= S.nowIdx).length;
   const w = A.wx(d.weather_code[i]);
-  return `<h3>${dayLbl(parse(key))} — ${w.icon} ${esc(w.label)}</h3>
+  return `<h3 class="sheet-title">${wxSvg(w.icon, 30)}<span>${dayLbl(parse(key))} · ${esc(w.label)}</span></h3>
     <div class="stats">
       <div class="stat"><div class="k">High / low</div><div class="v">${U.fmtT(d.temperature_2m_max[i])} / ${U.fmtT(d.temperature_2m_min[i])}</div></div>
       <div class="stat"><div class="k">Rain</div><div class="v">${U.fmtP(d.precipitation_sum[i])}<small> ${U.pU} · ${d.precipitation_probability_max[i] ?? '–'}%</small></div></div>

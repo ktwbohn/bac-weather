@@ -69,8 +69,16 @@ const icons = {
   afterDatasetsDraw(chart, _a, opts) {
     if (!opts.list) return;
     const every = opts.every || 1, c = chart.ctx, top = chart.chartArea.top;
-    c.save(); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.font = '15px system-ui, "Apple Color Emoji", "Segoe UI Emoji"';
-    opts.list.forEach((t, i) => { if (t && i % every === 0) c.fillText(t, chart.scales.x.getPixelForValue(i), top - 3); });
+    c.save(); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.font = '15px system-ui';
+    const S = 22;
+    opts.list.forEach((t, i) => {
+      if (!t || i % every) return;
+      const x = chart.scales.x.getPixelForValue(i);
+      if (typeof t === 'string') { c.fillText(t, x, top - 3); return; }
+      // An image (weather icon): draw when ready, redraw the chart once it loads.
+      if (t.complete && t.naturalWidth) c.drawImage(t, x - S / 2, top - S - 1, S, S);
+      else if (!t._wait) { t._wait = 1; t.addEventListener('load', () => { t._wait = 0; chart.draw(); }, { once: true }); }
+    });
     c.restore();
   },
 };
@@ -139,7 +147,7 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
     data: { labels, datasets: ds },
     options: {
       responsive: true, maintainAspectRatio: false, animation: false,
-      layout: { padding: { top: dirs || iconList ? 20 : 4 } },
+      layout: { padding: { top: iconList ? 28 : dirs ? 20 : 4 } },
       interaction: { mode: 'index', intersect: false },
       onClick: onPick ? (_e, _els, ch) => {
         const pts = ch.getElementsAtEventForMode(_e, 'index', { intersect: false }, false);
