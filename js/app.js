@@ -59,6 +59,7 @@ function renderLocSelect() {
 function setTab(tab) {
   S.tab = tab; API.store.set('tab', tab);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  window.scrollTo(0, 0);
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === `tab-${tab}`));
   renderTab();
 }

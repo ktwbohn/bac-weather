@@ -2,6 +2,9 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.3.0 — 2026-12-03
+- The section menu moved to a tab bar fixed at the bottom of the screen, with an icon for each section. It stays on top while you scroll and is slightly see-through.
+
 ## 1.2.0 — 2026-12-03
 - Branding: a small "Bohn Ag Consulting · Weather" line at the top of every screen. Full app name is now "Bohn Ag Consulting Weather"; the home-screen label stays "BAC Weather".
 
