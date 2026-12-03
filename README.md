@@ -1,4 +1,4 @@
-# BAC Weather
+# BAC Weather (Bohn Ag Consulting Weather)
 
 Personal farm weather app for spraying and agronomy. It runs in any browser and can be installed to a phone or computer home screen (it's a PWA). No build step and nothing to install.
 

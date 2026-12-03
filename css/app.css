@@ -237,3 +237,11 @@ details.tbl summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 .risk-grid td.none { background: var(--surface-2); color: var(--ink-2); font-weight: 500; }
 .risk-grid thead th { font-size: 10px; line-height: 1.15; }
 .stats { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+
+/* v1.2: brand line */
+.brand {
+  flex-basis: 100%; display: flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2);
+}
+.brand svg { flex: none; }
+.brand .brand-sub { font-weight: 500; color: var(--muted); }

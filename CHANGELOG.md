@@ -2,6 +2,9 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.2.0 — 2026-12-03
+- Branding: a small "Bohn Ag Consulting · Weather" line at the top of every screen. Full app name is now "Bohn Ag Consulting Weather"; the home-screen label stays "BAC Weather".
+
 ## 1.1.1 — 2026-12-03
 - Updates now reach phones right away: the app checks for a new version every time it is brought to the front, and skips the 10-minute browser cache for its own files.
 
