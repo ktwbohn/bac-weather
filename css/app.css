@@ -258,3 +258,16 @@ details.tbl summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 }
 .brand svg { flex: none; }
 .brand .brand-sub { font-weight: 500; color: var(--muted); }
+
+/* v1.5: map */
+.map-top { display: flex; flex-wrap: wrap; gap: 6px 10px; justify-content: space-between; align-items: center; }
+.map-top .seg { margin-bottom: 8px; }
+.map-box { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--ring); isolation: isolate; min-height: 320px; background: var(--surface-2); }
+.map-ctrl { margin-top: 10px; }
+.map-time-row { display: flex; gap: 10px; align-items: center; }
+.map-time-row .btn { width: 44px; padding: 8px 0; flex: none; }
+.map-time-row input[type=range] { flex: 1; accent-color: var(--ink); }
+.map-time { font-weight: 650; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.map-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.map-legend img { max-width: 100%; height: auto; max-height: 220px; background: #fff; border-radius: 6px; padding: 4px; }
+.leaflet-container { font: 12px system-ui, sans-serif; }

@@ -2,6 +2,11 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.5.0 — 2026-12-03
+- New Map tab: radar (rain and snow, last 3 hours, animated), daily rain totals for the past 30 days, satellite cloud (visible by day, infrared at night), and lightning. Data from Environment Canada; street map or satellite imagery underneath, with your saved fields marked.
+- Hail paths are not available: no free hail-swath data is published for Canada.
+- The Agronomy tab is labelled "Crop" so all 8 tabs fit on a phone.
+
 ## 1.4.0 — 2026-12-03
 - Canadian defaults: °C, km/h and mm, and canola as the default crop (GDD base 5 °C, cap 35 °C). Existing installs switch over once; you can still pick US units in Settings.
 - Spray limits, spray messages, the planner grid and growing degree days now all follow the unit setting. Limits are stored in metric (wind 5–16 km/h, gusts under 32 km/h, 4–29 °C).

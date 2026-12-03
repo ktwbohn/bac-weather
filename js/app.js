@@ -1,6 +1,7 @@
 import * as A from './ag.js';
 import * as API from './api.js';
 import { chart, destroyAll, series, css } from './charts.js';
+import { renderMap, leaveMap } from './map.js';
 
 const APP_VERSION = self.APP_VERSION || 'dev';
 const $ = sel => document.querySelector(sel);
@@ -57,6 +58,7 @@ function renderLocSelect() {
 }
 
 function setTab(tab) {
+  if (S.tab === 'map' && tab !== 'map') leaveMap();
   S.tab = tab; API.store.set('tab', tab);
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -68,6 +70,7 @@ function renderTab() {
   destroyAll();
   const t = S.tab;
   if (t === 'settings') return renderSettings();
+  if (t === 'map') { const loc = activeLoc(); if (loc) renderMap($('#tab-map'), loc, S.locs); else $('#tab-map').innerHTML = '<div class="empty">Add a field or location in <a href="#" data-goto="settings">Settings</a> first.</div>'; return; }
   if (!S.fc) {
     $(`#tab-${t}`).innerHTML = `<div class="empty">${S.locs.length ? 'Loading forecast…' : 'Add a field or location in <a href="#" data-goto="settings">Settings</a> to get started.'}</div>`;
     return;
