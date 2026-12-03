@@ -2,6 +2,9 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.1.1 — 2026-12-03
+- Updates now reach phones right away: the app checks for a new version every time it is brought to the front, and skips the 10-minute browser cache for its own files.
+
 ## 1.1.0 — 2026-12-03
 - Version number now tracked and shown in the app footer and Settings, with a "new version ready" reload prompt.
 - Cleaner, chart-first layout:

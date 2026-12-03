@@ -832,5 +832,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (hadController) status('A new version of BAC Weather is ready. <button class="btn" onclick="location.reload()">Reload</button>');
   });
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // updateViaCache 'none': always check sw.js and version.js with the server, never the HTTP cache.
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    // Home-screen apps on iPhone resume instead of reloading, so check for a new version each time the app comes to the front.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
 }

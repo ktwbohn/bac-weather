@@ -19,8 +19,10 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.hostname.endsWith('open-meteo.com')) return; // live data: network only
   // Network first for the app's own files (so updates show up), cache as fallback.
+  // Same-origin files skip the browser's HTTP cache (GitHub Pages allows 10 minutes), so a new release shows at once.
+  const sameOrigin = url.origin === self.location.origin;
   e.respondWith(
-    fetch(e.request).then(res => {
+    fetch(e.request, sameOrigin ? { cache: 'no-cache' } : undefined).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }))
