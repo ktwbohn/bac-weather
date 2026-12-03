@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BAC Weather</title>
+  <meta name="description" content="Farm weather: spray windows, forecasts and agronomy.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BAC Weather">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="chrome">
+  <header class="topbar">
+    <div class="loc">
+      <select id="locSelect" aria-label="Location"></select>
+      <button id="btnGps" class="icon-btn" title="Use my location" aria-label="Use my location">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      </button>
+      <button id="btnRefresh" class="icon-btn" title="Refresh" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      </button>
+    </div>
+    <div id="updated" class="updated"></div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="now" class="active">Now</button>
+    <button data-tab="spray">Spray</button>
+    <button data-tab="hourly">Hourly</button>
+    <button data-tab="daily">16-Day</button>
+    <button data-tab="season">Season</button>
+    <button data-tab="agro">Agronomy</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  </div>
+
+  <main id="main">
+    <div id="status" class="status" hidden></div>
+    <section id="tab-now" class="tab active"></section>
+    <section id="tab-spray" class="tab"></section>
+    <section id="tab-hourly" class="tab"></section>
+    <section id="tab-daily" class="tab"></section>
+    <section id="tab-season" class="tab"></section>
+    <section id="tab-agro" class="tab"></section>
+    <section id="tab-settings" class="tab"></section>
+  </main>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-card">
+      <button class="sheet-close" id="sheetClose" aria-label="Close">✕</button>
+      <div id="sheetBody"></div>
+    </div>
+  </div>
+
+  <footer class="foot">Weather data: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0). Model output — always check the field and the product label before spraying.</footer>
+</body>
+</html>

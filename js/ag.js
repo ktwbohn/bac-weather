@@ -1,0 +1,210 @@
+// Units, weather codes and agronomy / spray calculations.
+// All raw data is metric (°C, km/h, mm) as returned by Open-Meteo; convert only for display.
+
+export const cToF = c => c * 9 / 5 + 32;
+export const kmhToMph = k => k / 1.609344;
+export const mmToIn = mm => mm / 25.4;
+
+export function makeUnits(system) {
+  const imp = system !== 'metric';
+  return {
+    imp,
+    t: c => (c == null ? null : imp ? cToF(c) : c),
+    dt: c => (c == null ? null : imp ? c * 9 / 5 : c), // temperature difference
+    w: k => (k == null ? null : imp ? kmhToMph(k) : k),
+    p: mm => (mm == null ? null : imp ? mmToIn(mm) : mm),
+    tU: imp ? '°F' : '°C',
+    wU: imp ? 'mph' : 'km/h',
+    pU: imp ? 'in' : 'mm',
+    pDec: imp ? 2 : 1,
+    fmtT: c => (c == null ? '–' : Math.round(imp ? cToF(c) : c) + '°'),
+    fmtW: k => (k == null ? '–' : Math.round(imp ? kmhToMph(k) : k)),
+    fmtP: mm => (mm == null ? '–' : (imp ? mmToIn(mm) : mm).toFixed(imp ? 2 : 1)),
+  };
+}
+
+const WMO = {
+  0: ['Clear', '☀️', '🌙'], 1: ['Mostly clear', '🌤️', '🌙'], 2: ['Partly cloudy', '⛅', '☁️'], 3: ['Overcast', '☁️', '☁️'],
+  45: ['Fog', '🌫️'], 48: ['Freezing fog', '🌫️'],
+  51: ['Light drizzle', '🌦️'], 53: ['Drizzle', '🌦️'], 55: ['Heavy drizzle', '🌧️'],
+  56: ['Freezing drizzle', '🌧️'], 57: ['Freezing drizzle', '🌧️'],
+  61: ['Light rain', '🌦️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'],
+  66: ['Freezing rain', '🧊'], 67: ['Freezing rain', '🧊'],
+  71: ['Light snow', '🌨️'], 73: ['Snow', '🌨️'], 75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'],
+  80: ['Showers', '🌦️'], 81: ['Showers', '🌧️'], 82: ['Violent showers', '⛈️'],
+  85: ['Snow showers', '🌨️'], 86: ['Snow showers', '❄️'],
+  95: ['Thunderstorm', '⛈️'], 96: ['T-storm, hail', '⛈️'], 99: ['T-storm, hail', '⛈️'],
+};
+export function wx(code, isDay = 1) {
+  const e = WMO[code] || ['–', '·'];
+  return { label: e[0], icon: !isDay && e[2] ? e[2] : e[1] };
+}
+
+const DIRS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+export const compass = deg => (deg == null ? '' : DIRS[Math.round(deg / 22.5) % 16]);
+
+// Arrow pointing the way the wind is blowing TO (meteorological "from" + 180).
+export function windArrow(deg, size = 18) {
+  if (deg == null) return '';
+  return `<svg class="wind-arrow" viewBox="0 0 24 24" width="${size}" height="${size}" style="transform:rotate(${deg + 180}deg)" aria-hidden="true"><path d="M12 3v17M12 3l-5 6M12 3l5 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+// Wet-bulb temperature (Stull 2011), °C in, °C out. Valid for RH 5–99%, T -20–50 °C.
+export function wetBulb(t, rh) {
+  return t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) + Math.atan(t + rh) - Math.atan(rh - 1.676331)
+    + 0.00391838 * Math.pow(rh, 1.5) * Math.atan(0.023101 * rh) - 4.686035;
+}
+export const deltaT = (t, rh) => (t == null || rh == null ? null : Math.max(0, t - wetBulb(t, Math.min(99, Math.max(5, rh)))));
+
+// Inversion risk from model temperature at 80 m vs 2 m, wind and sky.
+export function inversionRisk(t2, t80, windKmh, cloud, isDay) {
+  const lapse = t80 - t2; // > 0 means warmer aloft = inversion
+  if (lapse >= 1.5 && windKmh < 10) return { level: 'high', lapse };
+  if ((lapse >= 0.5 && windKmh < 13) || (!isDay && cloud < 30 && windKmh < 8)) return { level: 'moderate', lapse };
+  return { level: 'low', lapse };
+}
+
+export const DEFAULT_SETTINGS = {
+  units: 'imperial',
+  theme: 'auto',
+  crop: 'corn',
+  gddBase: 50, // °F
+  gddCap: 86, // °F
+  plantDate: '',
+  rainfastHrs: 2,
+  windMin: 3, // mph
+  windMax: 10,
+  gustMax: 20,
+  tempHigh: 85, // °F caution (volatility / crop stress)
+  tempLow: 40, // °F reduced efficacy
+  dtLow: 2, // °C
+  dtHigh: 8,
+  dtMax: 10,
+  rainProbPoor: 50,
+  rainProbMarginal: 30,
+};
+
+export const CROPS = {
+  corn: { name: 'Corn', base: 50, cap: 86 },
+  soybean: { name: 'Soybean', base: 50, cap: 86 },
+  wheat: { name: 'Wheat / small grains', base: 32, cap: 95 },
+  canola: { name: 'Canola', base: 41, cap: 95 },
+  alfalfa: { name: 'Alfalfa', base: 41, cap: 95 },
+  custom: { name: 'Custom', base: null, cap: null },
+};
+
+const SEV = { good: 0, marginal: 1, poor: 2 };
+
+// Rate one hour for spraying. Returns { level, reasons[], dT, inv }.
+export function sprayHour(h, i, s) {
+  const reasons = [];
+  let level = 'good';
+  const bump = (lv, msg) => { reasons.push({ lv, msg }); if (SEV[lv] > SEV[level]) level = lv; };
+
+  const t = h.temperature_2m[i], rh = h.relative_humidity_2m[i];
+  const wind = kmhToMph(h.wind_speed_10m[i]), gust = kmhToMph(h.wind_gusts_10m[i]);
+  const tF = cToF(t);
+  const dT = deltaT(t, rh);
+  const inv = inversionRisk(t, h.temperature_80m[i], h.wind_speed_10m[i], h.cloud_cover[i], h.is_day[i]);
+
+  if (wind < s.windMin - 1) bump('poor', `Calm wind (${wind.toFixed(0)} mph): drift/inversion risk`);
+  else if (wind < s.windMin) bump('marginal', `Light wind (${wind.toFixed(0)} mph)`);
+  else if (wind > s.windMax + 5) bump('poor', `Wind too strong (${wind.toFixed(0)} mph)`);
+  else if (wind > s.windMax) bump('marginal', `Wind above ${s.windMax} mph (${wind.toFixed(0)})`);
+
+  if (gust > s.gustMax) bump('poor', `Gusts ${gust.toFixed(0)} mph`);
+  else if (gust > s.gustMax - 5) bump('marginal', `Gusts ${gust.toFixed(0)} mph`);
+
+  if (dT != null) {
+    if (dT > s.dtMax) bump('poor', `Delta T ${dT.toFixed(1)} (fast evaporation)`);
+    else if (dT > s.dtHigh) bump('marginal', `Delta T ${dT.toFixed(1)} (high)`);
+    else if (dT < s.dtLow) bump('marginal', `Delta T ${dT.toFixed(1)} (low: fine droplets linger)`);
+  }
+
+  if (tF > s.tempHigh + 10) bump('poor', `Hot (${tF.toFixed(0)}°F)`);
+  else if (tF > s.tempHigh) bump('marginal', `Warm (${tF.toFixed(0)}°F): volatility risk`);
+  else if (tF < s.tempLow) bump('marginal', `Cool (${tF.toFixed(0)}°F): slower uptake`);
+
+  if (inv.level === 'high') bump('poor', 'Temperature inversion likely');
+  else if (inv.level === 'moderate') bump('marginal', 'Possible inversion');
+
+  // Rain in this hour or within the rainfast window that follows.
+  const n = h.time.length;
+  let maxProb = 0, sum = 0;
+  for (let k = i; k < Math.min(n, i + 1 + s.rainfastHrs); k++) {
+    maxProb = Math.max(maxProb, h.precipitation_probability[k] ?? 0);
+    sum += h.precipitation[k] ?? 0;
+  }
+  if ((h.precipitation[i] ?? 0) >= 0.1) bump('poor', 'Raining');
+  else if (maxProb >= s.rainProbPoor || sum >= 0.5) bump('poor', `Rain likely within ${s.rainfastHrs} h (${maxProb}%)`);
+  else if (maxProb >= s.rainProbMarginal || sum >= 0.1) bump('marginal', `Rain chance ${maxProb}% within ${s.rainfastHrs} h`);
+
+  return { level, reasons, dT, inv, wind, gust, tF };
+}
+
+// Contiguous runs of 'good' hours of at least minLen, starting at `from`.
+export function sprayWindows(rated, times, from, minLen = 2) {
+  const out = [];
+  let start = -1;
+  for (let i = from; i <= rated.length; i++) {
+    const ok = i < rated.length && rated[i].level === 'good';
+    if (ok && start < 0) start = i;
+    if (!ok && start >= 0) {
+      if (i - start >= minLen) out.push({ start, end: i - 1, len: i - start });
+      start = -1;
+    }
+  }
+  return out;
+}
+
+// Growing degree days (°F) using the modified (cap/floor) method.
+export function gddDay(tmaxC, tminC, base, cap) {
+  if (tmaxC == null || tminC == null) return null;
+  let hi = Math.min(cToF(tmaxC), cap), lo = Math.min(cToF(tminC), cap);
+  hi = Math.max(hi, base); lo = Math.max(lo, base);
+  return Math.max(0, (hi + lo) / 2 - base);
+}
+
+// Day-of-year key "MM-DD" helpers for normals.
+export const mmdd = iso => iso.slice(5, 10);
+
+// Build smoothed daily normals (±7 day window) from a multi-year daily archive.
+export function buildNormals(archive) {
+  const d = archive.daily;
+  const byKey = {};
+  for (let i = 0; i < d.time.length; i++) {
+    const k = mmdd(d.time[i]);
+    (byKey[k] ||= { tmax: [], tmin: [], p: [] });
+    if (d.temperature_2m_max[i] != null) byKey[k].tmax.push(d.temperature_2m_max[i]);
+    if (d.temperature_2m_min[i] != null) byKey[k].tmin.push(d.temperature_2m_min[i]);
+    if (d.precipitation_sum[i] != null) byKey[k].p.push(d.precipitation_sum[i]);
+  }
+  // Ordered list of keys over a leap year.
+  const keys = [];
+  for (let t = Date.UTC(2024, 0, 1); t < Date.UTC(2025, 0, 1); t += 864e5) keys.push(new Date(t).toISOString().slice(5, 10));
+  const mean = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  const raw = keys.map(k => {
+    const b = byKey[k] || { tmax: [], tmin: [], p: [] };
+    return { tmax: mean(b.tmax), tmin: mean(b.tmin), p: mean(b.p) };
+  });
+  const out = {};
+  const N = keys.length, W = 7;
+  keys.forEach((k, i) => {
+    let a = 0, b = 0, c = 0, n = 0;
+    for (let j = -W; j <= W; j++) {
+      const r = raw[(i + j + N) % N];
+      if (r.tmax == null) continue;
+      a += r.tmax; b += r.tmin; c += r.p; n++;
+    }
+    out[k] = n ? { tmax: a / n, tmin: b / n, p: c / n } : null;
+  });
+  return out;
+}
+
+// Percentile of a numeric array (p in 0..1).
+export function pct(arr, p) {
+  const a = arr.filter(v => v != null).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const idx = (a.length - 1) * p, lo = Math.floor(idx), hi = Math.ceil(idx);
+  return a[lo] + (a[hi] - a[lo]) * (idx - lo);
+}
