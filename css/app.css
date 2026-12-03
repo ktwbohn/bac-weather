@@ -269,5 +269,14 @@ details.tbl summary { cursor: pointer; color: var(--accent); font-size: 13px; }
 .map-time-row input[type=range] { flex: 1; accent-color: var(--ink); }
 .map-time { font-weight: 650; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .map-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.map-time-row[hidden], .map-ctrl [hidden] { display: none; }
+#mapLayers { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+#mapLayers button { white-space: nowrap; }
+.hail-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.hail-key span, .hail-hits div { display: inline-flex; align-items: center; gap: 6px; }
+.hail-key em { font-style: normal; color: var(--ink-2); }
+.hail-key i, .hail-hits i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.hail-hits { display: grid; gap: 4px; margin-top: 10px; font-size: 13px; }
+#mapHits > .sub { margin-top: 8px; }
 .map-legend img { max-width: 100%; height: auto; max-height: 220px; background: #fff; border-radius: 6px; padding: 4px; }
 .leaflet-container { font: 12px system-ui, sans-serif; }

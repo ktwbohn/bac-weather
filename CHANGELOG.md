@@ -2,6 +2,11 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.6.0 — 2026-12-03
+- New "Hail risk" map layer: the app scans every radar frame from the last 3 hours and marks the most intense storm cores (50+, 100+ and 200+ mm/h, roughly 50, 55 and 60 dBZ) as hail possible, likely, or large hail likely. It rescans when you pan or zoom.
+- Saved fields under a storm core are remembered on the phone for 14 days, so you can see which fields to scout after the radar window has passed. A field is only checked while it's in view on the map.
+- This is an estimate from rain-rate radar, not a hail measurement: very heavy rain can show up the same way.
+
 ## 1.5.0 — 2026-12-03
 - New Map tab: radar (rain and snow, last 3 hours, animated), daily rain totals for the past 30 days, satellite cloud (visible by day, infrared at night), and lightning. Data from Environment Canada; street map or satellite imagery underneath, with your saved fields marked.
 - Hail paths are not available: no free hail-swath data is published for Canada.
