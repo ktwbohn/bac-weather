@@ -2,6 +2,9 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.7.1 — 2026-12-04
+- New app icon: "Bohn Ag" inside a cloud outline, white on black. The small brand tile in the header uses the same cloud.
+
 ## 1.7.0 — 2026-12-03
 - New weather icons: one consistent drawn set (sun, moon, cloud, rain, snow, storm and more) replaces emoji in the Now card, charts and day details, so they look the same on every phone and computer.
 - Cleaner, more polished look: brand tile in the header matching the app icon, larger location name with a dropdown arrow, soft card shadows, tinted current-conditions card (day or night), small-caps labels on stat tiles, a spray-status card coloured by its rating, alert chips with a warning icon, and a pill behind the active tab.
