@@ -77,7 +77,14 @@ const icons = {
       if (typeof t === 'string') { c.fillText(t, x, top - 3); return; }
       // An image (weather icon): draw when ready, redraw the chart once it loads.
       if (t.complete && t.naturalWidth) c.drawImage(t, x - S / 2, top - S - 1, S, S);
-      else if (!t._wait) { t._wait = 1; t.addEventListener('load', () => { t._wait = 0; chart.draw(); }, { once: true }); }
+      else {
+        // Redraw every chart waiting on this icon once it loads, skipping charts closed in the meantime.
+        if (!t._charts) {
+          t._charts = new Set();
+          t.addEventListener('load', () => { t._charts.forEach(ch => ch.ctx && ch.draw()); t._charts = null; }, { once: true });
+        }
+        t._charts.add(chart);
+      }
     });
     c.restore();
   },
@@ -117,6 +124,7 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
   live.get(canvasId)?.destroy();
 
   const grid = css('--grid'), muted = css('--muted'), ink2 = css('--ink-2'), surface = css('--surface');
+  const swatch = k => { const c = datasets[k]?.color; return Array.isArray(c) ? c[0] : c; };
   const ds = datasets.map(d => {
     const isBar = (d.type || 'line') === 'bar';
     return {
@@ -177,13 +185,23 @@ export function chart(canvasId, { labels, datasets, yTitle, yMin, yMax, stacked,
       plugins: {
         legend: {
           display: legend && datasets.length > 1, position: dirs || iconList ? 'bottom' : 'top', align: 'start',
-          labels: { color: ink2, boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3, font: { size: 11 }, filter: i => !i.text?.startsWith('_') },
+          labels: {
+            color: ink2, boxWidth: 12, boxHeight: 12, useBorderRadius: true, borderRadius: 3, font: { size: 11 }, padding: 12,
+            filter: i => !i.text?.startsWith('_'),
+            // Every swatch is a solid rounded square in the series colour (no dashes or translucent fills).
+            generateLabels: c => window.Chart.defaults.plugins.legend.labels.generateLabels(c).map(l => ({
+              ...l, fillStyle: swatch(l.datasetIndex), strokeStyle: swatch(l.datasetIndex), lineWidth: 0, lineDash: [], borderRadius: 3,
+            })),
+          },
         },
         tooltip: {
           backgroundColor: css('--surface'), titleColor: css('--ink'), bodyColor: ink2,
           borderColor: css('--ring'), borderWidth: 1, padding: 9, boxPadding: 4, usePointStyle: false,
           filter: i => !i.dataset.label?.startsWith('_') && i.raw != null,
-          callbacks: { ...(tooltipFmt ? { label: tooltipFmt } : {}), ...(tooltipTitle ? { title: tooltipTitle } : {}) },
+          callbacks: {
+            labelColor: i => ({ backgroundColor: swatch(i.datasetIndex), borderColor: swatch(i.datasetIndex), borderWidth: 0, borderRadius: 3 }),
+            ...(tooltipFmt ? { label: tooltipFmt } : {}), ...(tooltipTitle ? { title: tooltipTitle } : {}),
+          },
         },
         icons: { list: iconList, every: iconEvery },
         ribbon: { colors: ribbonColors },

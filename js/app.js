@@ -35,6 +35,8 @@ const dateLbl = d => `${MON[d.getMonth()]} ${d.getDate()}`;
 const clock = s => { const d = parse(s); const m = d.getMinutes(); const h = d.getHours() % 12 || 12; return `${h}:${String(m).padStart(2, '0')} ${d.getHours() < 12 ? 'am' : 'pm'}`; };
 const sum = a => a.reduce((x, y) => x + (y ?? 0), 0);
 const round = (v, n = 0) => (v == null || isNaN(v) ? '–' : Number(v).toFixed(n));
+// Round for charts; a missing value becomes a gap instead of an error.
+const fx = (v, n = 1) => (v == null || !isFinite(v) ? null : +(+v).toFixed(n));
 
 // ---------- UI plumbing ----------
 function status(msg, err = false) {
@@ -304,7 +306,7 @@ function dayList(idx) {
   const d = S.fc.daily, t = S.todayIdx;
   if (!idx.length) return '<div class="empty">No forecast for these days.</div>';
   const all = dayRange(t, t + 14);
-  const lo = Math.min(...all.map(i => d.temperature_2m_min[i])), hi = Math.max(...all.map(i => d.temperature_2m_max[i]));
+  const lo = Math.min(...all.map(i => d.temperature_2m_min[i]).filter(v => v != null)), hi = Math.max(...all.map(i => d.temperature_2m_max[i]).filter(v => v != null));
   const span = Math.max(1, hi - lo);
   const rows = idx.map(i => {
     const day = parse(d.time[i]), w = A.wx(d.weather_code[i]);
@@ -317,7 +319,7 @@ function dayList(idx) {
       <span class="d-pop${pop >= 30 ? ' hi' : pop < 10 ? ' lo' : ''}"><b>${DROP_ICON}${pop}%</b><small>${mm >= 0.1 ? `${U.fmtP(mm)} ${U.pU}` : '–'}</small></span>
       <span class="d-wind"><b>${A.windArrow(d.wind_direction_10m_dominant[i], 12)}${U.fmtW(d.wind_speed_10m_max[i])}</b><small>g${U.fmtW(d.wind_gusts_10m_max[i])} ${U.wU}</small></span>
       <span class="d-lo">${U.fmtT(d.temperature_2m_min[i])}</span>
-      <span class="d-bar"><i style="left:${a.toFixed(1)}%;width:${Math.max(4, b - a).toFixed(1)}%"></i></span>
+      <span class="d-bar">${d.temperature_2m_min[i] != null && d.temperature_2m_max[i] != null ? `<i style="left:${a.toFixed(1)}%;width:${Math.max(4, b - a).toFixed(1)}%"></i>` : ''}</span>
       <span class="d-hi">${U.fmtT(d.temperature_2m_max[i])}</span>
     </button>`;
   }).join('');
@@ -330,10 +332,10 @@ function dayGraphDraw(id, idx) {
   const d = S.fc.daily, nm = S.normals;
   const labels = idx.map(i => (i === S.todayIdx ? 'Today' : dayLbl(parse(d.time[i]))));
   const pick = k => openSheet(daySheet(idx[k]));
-  const ds = [{ label: 'Low – high', type: 'bar', data: idx.map(i => [+U.t(d.temperature_2m_min[i]).toFixed(1), +U.t(d.temperature_2m_max[i]).toFixed(1)]), color: series(2) }];
+  const ds = [{ label: 'Low – high', type: 'bar', data: idx.map(i => [fx(U.t(d.temperature_2m_min[i]), 1), fx(U.t(d.temperature_2m_max[i]), 1)]), color: series(2) }];
   if (nm) {
-    ds.push({ label: 'Avg high', data: idx.map(i => +U.t(nm[A.mmdd(d.time[i])]?.tmax).toFixed(1)), color: series(8), dash: [5, 4], width: 1.5 });
-    ds.push({ label: 'Avg low', data: idx.map(i => +U.t(nm[A.mmdd(d.time[i])]?.tmin).toFixed(1)), color: series(1), dash: [5, 4], width: 1.5 });
+    ds.push({ label: 'Avg high', data: idx.map(i => fx(U.t(nm[A.mmdd(d.time[i])]?.tmax), 1)), color: series(8), dash: [5, 4], width: 1.5 });
+    ds.push({ label: 'Avg low', data: idx.map(i => fx(U.t(nm[A.mmdd(d.time[i])]?.tmin), 1)), color: series(1), dash: [5, 4], width: 1.5 });
   }
   chart(id + 'T', {
     labels, datasets: ds, onPick: pick, legend: !!nm, grace: '8%',
@@ -343,7 +345,7 @@ function dayGraphDraw(id, idx) {
   });
   chart(id + 'P', {
     labels, beginAtZero: true, onPick: pick, legend: false,
-    datasets: [{ label: 'Rain', type: 'bar', data: idx.map(i => +U.p(d.precipitation_sum[i]).toFixed(U.pDec)), color: series(1) }],
+    datasets: [{ label: 'Rain', type: 'bar', data: idx.map(i => fx(U.p(d.precipitation_sum[i]), U.pDec)), color: series(1) }],
     tooltipFmt: c => [`Rain: ${c.raw} ${U.pU}`, `Chance: ${d.precipitation_probability_max[idx[c.dataIndex]] ?? '–'}%`],
   });
 }
@@ -378,17 +380,17 @@ function hourlyGraphDraw() {
     iconList: short ? idx.map(i => wxImg(A.wx(h.weather_code[i], h.is_day[i]).icon)) : null, iconEvery: 4,
     ribbonColors: short ? idx.map(i => levelColor(S.rated[i].level)) : null,
     datasets: [
-      { label: 'Temperature', data: idx.map(i => +U.t(h.temperature_2m[i]).toFixed(1)), color: series(2) },
-      { label: 'Dew point', data: idx.map(i => +U.t(h.dew_point_2m[i]).toFixed(1)), color: series(1) },
+      { label: 'Temperature', data: idx.map(i => fx(U.t(h.temperature_2m[i]), 1)), color: series(2) },
+      { label: 'Dew point', data: idx.map(i => fx(U.t(h.dew_point_2m[i]), 1)), color: series(1) },
     ],
     tooltipFmt: c => `${c.dataset.label}: ${c.raw}${U.tU}`,
   });
   chart('hW', { ...common, dirs: short ? idx.map(i => h.wind_direction_10m[i]) : null, beginAtZero: true, datasets: [
-    { label: 'Wind', data: idx.map(i => +U.w(h.wind_speed_10m[i]).toFixed(1)), color: series(1) },
-    { label: 'Gusts', data: idx.map(i => +U.w(h.wind_gusts_10m[i]).toFixed(1)), color: series(2), dash: [4, 3] },
+    { label: 'Wind', data: idx.map(i => fx(U.w(h.wind_speed_10m[i]), 1)), color: series(1) },
+    { label: 'Gusts', data: idx.map(i => fx(U.w(h.wind_gusts_10m[i]), 1)), color: series(2), dash: [4, 3] },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.wU}${c.datasetIndex === 0 ? ' ' + A.compass(h.wind_direction_10m[idx[c.dataIndex]]) : ''}` });
   chart('hP', { ...common, beginAtZero: true, datasets: [
-    { label: 'Rain', type: 'bar', data: idx.map(i => +U.p(h.precipitation[i]).toFixed(U.pDec + 1)), color: series(1) },
+    { label: 'Rain', type: 'bar', data: idx.map(i => fx(U.p(h.precipitation[i]), U.pDec + 1)), color: series(1) },
   ], tooltipFmt: c => [`Rain: ${c.raw} ${U.pU}`, `Chance: ${h.precipitation_probability[idx[c.dataIndex]] ?? '–'}%`] });
   chart('hRh', { ...common, yMin: 0, yMax: 100, datasets: [
     { label: 'Humidity', data: idx.map(i => h.relative_humidity_2m[i]), color: series(3) },
@@ -475,8 +477,8 @@ function renderSpray() {
   chart('cSw', {
     labels, now: 0, tickEvery: 6, tickFmt, dirs: idx.map(i => h.wind_direction_10m[i]),
     datasets: [
-      { label: 'Wind', data: idx.map(i => +U.w(h.wind_speed_10m[i]).toFixed(1)), color: series(1) },
-      { label: 'Gusts', data: idx.map(i => +U.w(h.wind_gusts_10m[i]).toFixed(1)), color: series(2), dash: [4, 3] },
+      { label: 'Wind', data: idx.map(i => fx(U.w(h.wind_speed_10m[i]), 1)), color: series(1) },
+      { label: 'Gusts', data: idx.map(i => fx(U.w(h.wind_gusts_10m[i]), 1)), color: series(2), dash: [4, 3] },
     ],
     bandList: [{ from: wMin, to: wMax, color: css('--band') }],
     beginAtZero: true,
@@ -484,7 +486,7 @@ function renderSpray() {
   });
   chart('cInv', {
     labels, now: 0, tickEvery: 6, tickFmt,
-    datasets: [{ label: 'Aloft minus surface', data: idx.map(i => +U.dt(h.temperature_80m[i] - h.temperature_2m[i]).toFixed(1)), color: series(7) }],
+    datasets: [{ label: 'Aloft minus surface', data: idx.map(i => fx(U.dt(h.temperature_80m[i] - h.temperature_2m[i]), 1)), color: series(7) }],
     bandList: [{ from: 0, to: 100, color: 'rgba(208,59,59,0.10)', label: 'inversion' }],
   });
 }
@@ -493,7 +495,7 @@ function renderSpray() {
 function renderDaily() {
   const d = S.fc.daily, t = S.todayIdx, h = S.fc.hourly;
   const idx = Array.from({ length: d.time.length - t }, (_, k) => t + k);
-  const lo = Math.min(...idx.map(i => d.temperature_2m_min[i])), hi = Math.max(...idx.map(i => d.temperature_2m_max[i]));
+  const lo = Math.min(...idx.map(i => d.temperature_2m_min[i]).filter(v => v != null)), hi = Math.max(...idx.map(i => d.temperature_2m_max[i]).filter(v => v != null));
   const nm = S.normals;
 
   const labels = idx.map(i => dayLbl(parse(d.time[i])));
@@ -516,11 +518,11 @@ function renderDaily() {
     </div>
     <p class="note">Days 8–16 are less certain; use them for planning trends, not exact timing.</p>`;
 
-  const tmin = idx.map(i => +U.t(d.temperature_2m_min[i]).toFixed(1)), tmax = idx.map(i => +U.t(d.temperature_2m_max[i]).toFixed(1));
+  const tmin = idx.map(i => fx(U.t(d.temperature_2m_min[i]), 1)), tmax = idx.map(i => fx(U.t(d.temperature_2m_max[i]), 1));
   const ds = [{ label: 'Low – high', type: 'bar', data: idx.map((_, k) => [tmin[k], tmax[k]]), color: series(2) }];
   if (nm) {
-    ds.push({ label: 'Avg high', data: idx.map(i => +U.t(nm[A.mmdd(d.time[i])]?.tmax).toFixed(1)), color: series(8), dash: [5, 4], width: 1.5 });
-    ds.push({ label: 'Avg low', data: idx.map(i => +U.t(nm[A.mmdd(d.time[i])]?.tmin).toFixed(1)), color: series(1), dash: [5, 4], width: 1.5 });
+    ds.push({ label: 'Avg high', data: idx.map(i => fx(U.t(nm[A.mmdd(d.time[i])]?.tmax), 1)), color: series(8), dash: [5, 4], width: 1.5 });
+    ds.push({ label: 'Avg low', data: idx.map(i => fx(U.t(nm[A.mmdd(d.time[i])]?.tmin), 1)), color: series(1), dash: [5, 4], width: 1.5 });
   }
   const pick = k => openSheet(daySheet(idx[k]));
   chart('dT', {
@@ -534,8 +536,8 @@ function renderDaily() {
     },
   });
 
-  const pds = [{ label: 'Rain', type: 'bar', data: idx.map(i => +U.p(d.precipitation_sum[i]).toFixed(U.pDec)), color: series(1) }];
-  if (nm) pds.push({ label: '10-yr avg', data: idx.map(i => +U.p(nm[A.mmdd(d.time[i])]?.p).toFixed(U.pDec + 1)), color: css('--muted'), dash: [5, 4], width: 1.5 });
+  const pds = [{ label: 'Rain', type: 'bar', data: idx.map(i => fx(U.p(d.precipitation_sum[i]), U.pDec)), color: series(1) }];
+  if (nm) pds.push({ label: '10-yr avg', data: idx.map(i => fx(U.p(nm[A.mmdd(d.time[i])]?.p), U.pDec + 1)), color: css('--muted'), dash: [5, 4], width: 1.5 });
   chart('dP', { labels, datasets: pds, beginAtZero: true, onPick: pick, tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
 
   let cr = 0, ce = 0;
@@ -545,8 +547,8 @@ function renderDaily() {
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
 
   chart('dW', { labels, beginAtZero: true, onPick: pick, datasets: [
-    { label: 'Max wind', type: 'bar', data: idx.map(i => +U.w(d.wind_speed_10m_max[i]).toFixed(0)), color: series(1) },
-    { label: 'Max gust', data: idx.map(i => +U.w(d.wind_gusts_10m_max[i]).toFixed(0)), color: series(2), points: true, width: 0 },
+    { label: 'Max wind', type: 'bar', data: idx.map(i => fx(U.w(d.wind_speed_10m_max[i]), 0)), color: series(1) },
+    { label: 'Max gust', data: idx.map(i => fx(U.w(d.wind_gusts_10m_max[i]), 0)), color: series(2), points: true, width: 0 },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.wU}` });
 }
 
@@ -624,15 +626,15 @@ function renderSeason() {
     </table></div><p class="note">* partial month. “Odds warmer/wetter” = share of model runs above normal; around 50% means no clear signal.</p></details>`;
 
   const ds = [
-    { label: '_p10', data: weeks.map(w => +U.t(w.p10).toFixed(1)), color: 'transparent', width: 0 },
-    { label: '80% range', data: weeks.map(w => +U.t(w.p90).toFixed(1)), color: 'transparent', width: 0, fill: '-1', fillColor: 'rgba(235,104,52,0.18)' },
-    { label: 'Most likely', data: weeks.map(w => +U.t(w.p50).toFixed(1)), color: series(2) },
+    { label: '_p10', data: weeks.map(w => fx(U.t(w.p10), 1)), color: 'transparent', width: 0 },
+    { label: '80% range', data: weeks.map(w => fx(U.t(w.p90), 1)), color: 'transparent', width: 0, fill: '-1', fillColor: 'rgba(235,104,52,0.18)' },
+    { label: 'Most likely', data: weeks.map(w => fx(U.t(w.p50), 1)), color: series(2) },
   ];
-  if (nm) ds.push({ label: 'Normal', data: weeks.map(w => +U.t(w.normal).toFixed(1)), color: css('--muted'), dash: [5, 4], width: 1.5 });
+  if (nm) ds.push({ label: 'Normal', data: weeks.map(w => fx(U.t(w.normal), 1)), color: css('--muted'), dash: [5, 4], width: 1.5 });
   chart('sT', { labels: weeks.map(w => w.label), datasets: ds, tickEvery: 4, tooltipFmt: c => `${c.dataset.label}: ${c.raw}${U.tU}` });
 
   if (nm) {
-    const ta = mrows.map(r => +U.dt(r.t50 - r.nT).toFixed(1));
+    const ta = mrows.map(r => fx(U.dt(r.t50 - r.nT), 1));
     chart('sTa', { labels: mrows.map(r => r.label), legend: false, datasets: [
       { label: 'vs normal', type: 'bar', data: ta, color: ta.map(v => (v >= 0 ? warmCol : coolCol)) },
     ], tooltipFmt: c => [`${c.raw >= 0 ? '+' : ''}${c.raw}${U.tU} vs normal`, `${Math.round(mrows[c.dataIndex].warmer * 100)}% of runs warmer`] });
@@ -733,10 +735,10 @@ function renderAgro() {
   const nowPos = soilIdx.findIndex(i => i >= n);
   const fifty = U.imp ? 50 : 10;
   chart('aS', { labels: soilLbl, now: nowPos, tickEvery: 16, tickFmt: l => l.split(' ')[0], bandList: [{ from: fifty - 0.3, to: fifty + 0.3, color: css('--axis') }], datasets: [
-    { label: 'Surface', data: soilIdx.map(i => +U.t(h.soil_temperature_0cm[i]).toFixed(1)), color: series(2) },
-    { label: U.imp ? '2″' : '6 cm', data: soilIdx.map(i => +U.t(h.soil_temperature_6cm[i]).toFixed(1)), color: series(1) },
-    { label: U.imp ? '7″' : '18 cm', data: soilIdx.map(i => +U.t(h.soil_temperature_18cm[i]).toFixed(1)), color: series(3) },
-    { label: U.imp ? '21″' : '54 cm', data: soilIdx.map(i => +U.t(h.soil_temperature_54cm[i]).toFixed(1)), color: series(7) },
+    { label: 'Surface', data: soilIdx.map(i => fx(U.t(h.soil_temperature_0cm[i]), 1)), color: series(2) },
+    { label: U.imp ? '2″' : '6 cm', data: soilIdx.map(i => fx(U.t(h.soil_temperature_6cm[i]), 1)), color: series(1) },
+    { label: U.imp ? '7″' : '18 cm', data: soilIdx.map(i => fx(U.t(h.soil_temperature_18cm[i]), 1)), color: series(3) },
+    { label: U.imp ? '21″' : '54 cm', data: soilIdx.map(i => fx(U.t(h.soil_temperature_54cm[i]), 1)), color: series(7) },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw}${U.tU}` });
 
   chart('aM', { labels: soilLbl, now: nowPos, tickEvery: 16, tickFmt: l => l.split(' ')[0], datasets: [
@@ -746,8 +748,8 @@ function renderAgro() {
 
   const eLbl = wbIdx.map(i => dayLbl(parse(d.time[i])));
   chart('aE', { labels: eLbl, now: t, beginAtZero: true, tickEvery: 3, datasets: [
-    { label: 'Rain', type: 'bar', data: wbIdx.map(i => +U.p(d.precipitation_sum[i]).toFixed(U.pDec)), color: series(1) },
-    { label: 'ET₀', type: 'bar', data: wbIdx.map(i => +U.p(d.et0_fao_evapotranspiration[i]).toFixed(U.pDec)), color: series(2) },
+    { label: 'Rain', type: 'bar', data: wbIdx.map(i => fx(U.p(d.precipitation_sum[i]), U.pDec)), color: series(1) },
+    { label: 'ET₀', type: 'bar', data: wbIdx.map(i => fx(U.p(d.et0_fao_evapotranspiration[i]), U.pDec)), color: series(2) },
   ], tooltipFmt: c => `${c.dataset.label}: ${c.raw} ${U.pU}` });
 }
 

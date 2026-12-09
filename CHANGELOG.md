@@ -2,6 +2,11 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.8.1 — 2026-12-09
+- Chart legends and tooltips: every swatch is now a clean, solid rounded square in the series colour. Dashed lines (gusts, 10-year averages) and shaded areas used to draw as blotchy boxes.
+- Fixed: the 16-Day charts went blank when the forecast's last day had no data (missing values now show as a gap).
+- Fixed: weather icons on charts could fail to appear, and an error was logged, when switching tabs quickly while icons were still loading.
+
 ## 1.8.0 — 2026-12-08
 - The Now and Hourly tabs are combined into one quick-check Now screen: current conditions and spray status, then an hour-by-hour strip for the next 48 hours (swipe sideways), a 7-day list and a days 8–14 list.
 - Hour strip: time, weather icon, temperature, chance of rain and amount, wind, and a coloured spray-rating bar. Day list: weather icon, chance of rain and amount, wind and gusts, and a low-to-high temperature bar. Tap any hour or day for full details.
