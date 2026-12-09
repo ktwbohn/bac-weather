@@ -2,6 +2,12 @@
 
 All notable changes to BAC Weather. The version shown in the app (footer and Settings) comes from `version.js`.
 
+## 1.8.0 — 2026-12-08
+- The Now and Hourly tabs are combined into one quick-check Now screen: current conditions and spray status, then an hour-by-hour strip for the next 48 hours (swipe sideways), a 7-day list and a days 8–14 list.
+- Hour strip: time, weather icon, temperature, chance of rain and amount, wind, and a coloured spray-rating bar. Day list: weather icon, chance of rain and amount, wind and gusts, and a low-to-high temperature bar. Tap any hour or day for full details.
+- Each section has a List / Graph switch, remembered on the device. Graph shows the charts (the old Hourly tab's charts, with 48 h / 7 days / 15 days).
+- The bottom bar drops from 8 tabs to 7.
+
 ## 1.7.1 — 2026-12-04
 - New app icon: "Bohn Ag" inside a cloud outline, white on black. The small brand tile in the header uses the same cloud.
 
